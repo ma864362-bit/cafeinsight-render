@@ -25,6 +25,8 @@ services:
         value: "true"
       - key: DEMO_ORDER_INTERVAL_MS
         value: "30000"
+      - key: DEMO_ORDERS_ENABLED
+        value: "true"
       - key: KMA_SERVICE_KEY
         sync: false
       - key: VITE_KAKAO_MAP_KEY

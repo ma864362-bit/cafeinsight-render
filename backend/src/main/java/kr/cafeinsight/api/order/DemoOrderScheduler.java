@@ -17,6 +17,7 @@ import java.util.Map;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.core.io.ResourceLoader;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -36,6 +37,8 @@ public class DemoOrderScheduler {
     private final ResourceLoader resourceLoader;
     private final TransactionTemplate transactions;
     private final CommonCodeService commonCodes;
+    @Value("${app.demo-orders.enabled:true}")
+    private boolean demoOrdersEnabled;
     private final List<JsonNode> orders = new ArrayList<>();
     private int nextOrderIndex;
     private boolean legacySeedChecked;
@@ -68,6 +71,7 @@ public class DemoOrderScheduler {
     // 매초 현재 시각에 도달한 시연 주문만 DB에 저장합니다.
     @Scheduled(fixedDelayString = "${app.demo-orders.interval-ms:1000}")
     public synchronized void insertNextOrder() {
+        if (!demoOrdersEnabled) return;
         if (orders.isEmpty()) return;
 
         if (!legacySeedChecked) {
