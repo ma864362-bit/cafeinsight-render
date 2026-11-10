@@ -161,17 +161,37 @@ public class DemoOrderScheduler {
             Map<DemoDay, Long> saleIds = new LinkedHashMap<>();
             for (Map.Entry<DemoDay, BigDecimal> entry : dayAmounts.entrySet()) {
                 DemoDay day = entry.getKey();
-                jdbc.update("""
-                        INSERT INTO SALES (store_id,sale_date,total_sales,order_count) VALUES (?,?,0,0)
-                        ON DUPLICATE KEY UPDATE sale_id = sale_id
-                        """, day.storeId(), Date.valueOf(day.date()));
-                Long saleId = jdbc.queryForObject(
-                        "SELECT sale_id FROM SALES WHERE store_id=? AND sale_date=? FOR UPDATE",
-                        Long.class, day.storeId(), Date.valueOf(day.date()));
-                saleIds.put(day, saleId);
                 int count = dayCounts.get(day);
                 BigDecimal amount = entry.getValue();
                 if (amount.signum() == 0 && count == 0) continue;
+
+                boolean subtracting = amount.signum() < 0 || count < 0;
+                List<Map<String, Object>> existingSales = jdbc.queryForList("""
+                        SELECT sale_id, total_sales, order_count FROM SALES
+                        WHERE store_id=? AND sale_date=? FOR UPDATE
+                        """, day.storeId(), Date.valueOf(day.date()));
+                if (existingSales.isEmpty()) {
+                    // 미래로 잡힌 주문이 SALES에 집계되지 않은 날짜에 있으면
+                    // 주문 상세만 정리하고 존재하지 않는 일별 합계에서는 차감하지 않습니다.
+                    if (subtracting) continue;
+                    jdbc.update("""
+                            INSERT INTO SALES (store_id,sale_date,total_sales,order_count) VALUES (?,?,0,0)
+                            ON DUPLICATE KEY UPDATE sale_id = sale_id
+                            """, day.storeId(), Date.valueOf(day.date()));
+                    existingSales = jdbc.queryForList("""
+                            SELECT sale_id, total_sales, order_count FROM SALES
+                            WHERE store_id=? AND sale_date=? FOR UPDATE
+                            """, day.storeId(), Date.valueOf(day.date()));
+                }
+                Map<String, Object> existingSale = existingSales.get(0);
+                Long saleId = ((Number) existingSale.get("sale_id")).longValue();
+                BigDecimal currentSales = (BigDecimal) existingSale.get("total_sales");
+                int currentOrders = ((Number) existingSale.get("order_count")).intValue();
+                if (subtracting && (currentSales.add(amount).signum() < 0 || currentOrders + count < 0)) {
+                    // SALES에 반영되지 않은 주문 상세는 차감하면 합계가 음수가 됩니다.
+                    continue;
+                }
+                saleIds.put(day, saleId);
                 int updated = jdbc.update("""
                         UPDATE SALES SET total_sales=total_sales+?, order_count=order_count+?
                         WHERE sale_id=? AND total_sales+? >= 0 AND order_count+? >= 0
@@ -182,6 +202,18 @@ public class DemoOrderScheduler {
                 if (entry.getValue().signum() == 0) continue;
                 DemoSlot slot = entry.getKey();
                 Long saleId = saleIds.get(slot.day());
+                if (saleId == null && entry.getValue().signum() < 0) continue;
+                if (saleId == null) throw new IllegalStateException("시간대별 매출의 일별 매출 행을 찾지 못했습니다.");
+                if (entry.getValue().signum() < 0) {
+                    List<BigDecimal> existingHourly = jdbc.query("""
+                            SELECT sales_amount FROM SALES_HOURLY
+                            WHERE sale_id=? AND time_slot=? FOR UPDATE
+                            """, (rs, rowNum) -> rs.getBigDecimal("sales_amount"), saleId, slot.code());
+                    if (existingHourly.isEmpty() || existingHourly.get(0).add(entry.getValue()).signum() < 0) {
+                        // 기존 시간대 합계에 포함되지 않은 주문 상세는 차감하지 않습니다.
+                        continue;
+                    }
+                }
                 jdbc.update("""
                         INSERT INTO SALES_HOURLY (sale_id,time_slot,sales_amount) VALUES (?,?,0)
                         ON DUPLICATE KEY UPDATE hourly_id = hourly_id
