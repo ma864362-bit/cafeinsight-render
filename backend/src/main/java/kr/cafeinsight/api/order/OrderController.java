@@ -1,6 +1,5 @@
 package kr.cafeinsight.api.order;
 
-import java.sql.Timestamp;
 import java.sql.Date;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -53,7 +52,8 @@ public class OrderController {
     public Map<String, Object> list() {
         Date today = Date.valueOf(LocalDate.now(SEOUL));
         List<Map<String, Object>> rows = jdbc.queryForList("""
-                SELECT o.order_id, o.store_id, s.store_name, o.ordered_at, o.time_slot,
+                SELECT o.order_id, o.store_id, s.store_name,
+                       DATE_FORMAT(o.ordered_at, '%Y-%m-%d %H:%i:%s') AS ordered_at, o.time_slot,
                        time_code.code_name AS time_band,
                        o.items_json, o.total_quantity, o.total_amount
                 FROM SALES_ORDERS o
@@ -136,9 +136,7 @@ public class OrderController {
 
     private String formatOrderedAt(Object value) {
         LocalDateTime orderedAt;
-        if (value instanceof Timestamp timestamp) {
-            orderedAt = timestamp.toLocalDateTime();
-        } else if (value instanceof LocalDateTime dateTime) {
+        if (value instanceof LocalDateTime dateTime) {
             orderedAt = dateTime;
         } else {
             orderedAt = LocalDateTime.parse(String.valueOf(value).replace(' ', 'T'));

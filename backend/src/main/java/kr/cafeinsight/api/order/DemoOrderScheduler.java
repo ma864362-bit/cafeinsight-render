@@ -5,7 +5,6 @@ import kr.cafeinsight.api.common.CommonCodeService;
 import java.io.InputStream;
 import java.math.BigDecimal;
 import java.sql.Date;
-import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -130,7 +129,7 @@ public class DemoOrderScheduler {
                     "SELECT order_id, store_id, ordered_at, time_slot, total_amount FROM SALES_ORDERS "
                     + "WHERE order_id IN (" + placeholders + ") ORDER BY order_id FOR UPDATE",
                     (rs, rowNum) -> new DemoRow(rs.getString("order_id"), rs.getLong("store_id"),
-                            rs.getTimestamp("ordered_at").toLocalDateTime(), rs.getString("time_slot"),
+                            rs.getObject("ordered_at", LocalDateTime.class), rs.getString("time_slot"),
                             rs.getBigDecimal("total_amount")), originalTimes.keySet().toArray());
             Map<DemoDay, BigDecimal> dayAmounts = new LinkedHashMap<>();
             Map<DemoDay, Integer> dayCounts = new LinkedHashMap<>();
@@ -196,7 +195,7 @@ public class DemoOrderScheduler {
             for (DemoRow row : changed) {
                 LocalDateTime target = today.atTime(originalTimes.get(row.id()));
                 jdbc.update("UPDATE SALES_ORDERS SET ordered_at=?,time_slot=? WHERE order_id=?",
-                        Timestamp.valueOf(target), commonCodes.findTimeSlotCode(target.getHour()), row.id());
+                        target, commonCodes.findTimeSlotCode(target.getHour()), row.id());
             }
             for (DemoRow row : futureRowsToRemove) {
                 jdbc.update("DELETE FROM SALES_ORDERS WHERE order_id=?", row.id());
@@ -260,7 +259,7 @@ public class DemoOrderScheduler {
                 JsonNode order = pending.order();
                 BigDecimal amount = order.path("totalAmount").decimalValue();
                 batchArguments.add(new Object[] {
-                        order.path("orderId").asText(), pending.storeId(), Timestamp.valueOf(pending.at()),
+                        order.path("orderId").asText(), pending.storeId(), pending.at(),
                         pending.slot(), mapper.writeValueAsString(order.path("items")),
                         order.path("totalQuantity").asInt(), amount
                 });
@@ -311,7 +310,7 @@ public class DemoOrderScheduler {
                       (order_id, store_id, ordered_at, time_slot, items_json,
                        total_quantity, total_amount)
                     VALUES (?, ?, ?, ?, ?, ?, ?)
-                    """, orderId, storeId, Timestamp.valueOf(orderedAt), timeSlot,
+                    """, orderId, storeId, orderedAt, timeSlot,
                     mapper.writeValueAsString(order.path("items")),
                     order.path("totalQuantity").asInt(), amount);
         } catch (Exception exception) {
