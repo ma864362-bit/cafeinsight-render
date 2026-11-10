@@ -1,0 +1,31 @@
+services:
+  - type: web
+    name: cafeinsight
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    envVars:
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "4000"
+      - key: DB_NAME
+        value: cafe_admin_db
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_SSL_MODE
+        value: VERIFY_IDENTITY
+      - key: CAFE_ADMIN_USER_ID
+        sync: false
+      - key: DEMO_SALES_ENABLED
+        value: "true"
+      - key: DEMO_ORDER_INTERVAL_MS
+        value: "30000"
+      - key: KMA_SERVICE_KEY
+        sync: false
+      - key: VITE_KAKAO_MAP_KEY
+        sync: false

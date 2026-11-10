@@ -1,0 +1,85 @@
+package kr.cafeinsight.api.config;
+
+import java.util.List;
+
+import org.springdoc.core.customizers.OpenApiCustomizer;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+import io.swagger.v3.oas.models.OpenAPI;
+import io.swagger.v3.oas.models.Operation;
+import io.swagger.v3.oas.models.PathItem;
+import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.media.Content;
+import io.swagger.v3.oas.models.media.MediaType;
+import io.swagger.v3.oas.models.media.Schema;
+import io.swagger.v3.oas.models.responses.ApiResponse;
+import io.swagger.v3.oas.models.responses.ApiResponses;
+
+@Configuration
+public class OpenApiConfig {
+    @Bean
+    OpenAPI cafeInsightOpenAPI() {
+        return new OpenAPI().info(new Info()
+                .title("CafeInsight API")
+                .version("1.0.0")
+                .description("실제 구현된 API와 향후 구현 예정 API를 함께 안내합니다. '예정 API'는 문서 예시이며 현재 서버에 구현되어 있지 않습니다."));
+    }
+
+    @Bean
+    OpenApiCustomizer apiDescriptions() {
+        return openApi -> {
+            describeExisting(openApi, "/api/health", "get", "서버 및 MySQL 연결 확인", "DB에 SELECT 1을 실행해 서버와 데이터베이스 연결 상태를 확인합니다.", "시스템");
+            describeExisting(openApi, "/api/stores", "get", "매장 목록 조회", "등록된 매장 목록을 조회합니다.", "매장");
+            describeExisting(openApi, "/api/stores", "post", "매장 등록", "매장 정보를 등록합니다. 성공하면 201 응답을 반환합니다.", "매장");
+            describeExisting(openApi, "/api/stores/{id}", "delete", "매장 삭제", "매장 ID에 해당하는 매장을 삭제합니다.", "매장");
+            describeExisting(openApi, "/api/sales", "get", "기간별 매출 조회", "from부터 to까지 매장별 일별 매출 및 그래프용 합계 데이터를 조회합니다. 날짜 형식은 YYYY-MM-DD입니다.", "매출");
+            describeExisting(openApi, "/api/sales/benchmarks", "get", "연도별 상권 매출 기준 조회", "선택한 연도의 상권별 커피·음료 매출 기준 데이터를 조회합니다.", "매출");
+            describeExisting(openApi, "/api/orders", "get", "최근 주문 및 오늘 매장별 합계 조회", "오늘의 시연 주문 목록과 매장별 오늘 매출·주문 건수를 조회합니다.", "주문");
+            describeExisting(openApi, "/api/orders/demo-date", "post", "시연 주문 날짜 맞추기", "시연 주문 데이터를 현재 날짜 기준으로 맞춥니다.", "주문");
+            describeExisting(openApi, "/api/weather/test", "get", "기상청 단기예보 API 연결 테스트", "격자 좌표(nx, ny)의 단기예보 조회 서비스 연결을 테스트합니다.", "외부 연동");
+
+            addPlanned(openApi, "/api/analyses/external-factors", "get", "주변 상권 외부요인 분석 (예정)", "예정 API입니다. 매장 주변 상권, 날씨, 행사 등 외부요인을 모아 매출과 함께 분석하도록 설계할 예정입니다.", "분석 (예정)");
+            addPlanned(openApi, "/api/analyses/ai-sales", "post", "AI 매출 분석 요청 (예정)", "예정 API입니다. 매장 ID와 분석 기간을 받아 AI 매출 요약 및 권장 사항을 생성하도록 설계할 예정입니다.", "분석 (예정)");
+            addPlanned(openApi, "/api/ai/chat", "post", "AI에게 매출 질문 (예정)", "예정 API입니다. 질문과 선택한 매장 정보를 받아 AI 답변을 반환하도록 설계할 예정입니다.", "AI 질문 (예정)");
+            addPlanned(openApi, "/api/messages", "get", "메시지 목록 조회 (예정)", "예정 API입니다. 관리자 메시지 목록과 읽음 상태를 조회하도록 설계할 예정입니다.", "메시지 (예정)");
+            addPlanned(openApi, "/api/messages", "post", "메시지 전송 (예정)", "예정 API입니다. 수신자와 메시지 내용을 저장하고 전달하도록 설계할 예정입니다.", "메시지 (예정)");
+            addPlanned(openApi, "/api/notifications", "get", "알림 목록 조회 (예정)", "예정 API입니다. 알림 목록, 미확인 개수 및 읽음 상태를 조회하도록 설계할 예정입니다.", "알림 (예정)");
+            addPlanned(openApi, "/api/notifications/{id}/read", "patch", "알림 읽음 처리 (예정)", "예정 API입니다. 지정한 알림을 읽음 상태로 변경하도록 설계할 예정입니다.", "알림 (예정)");
+        };
+    }
+
+    private void describeExisting(OpenAPI api, String path, String method, String summary, String description, String tag) {
+        PathItem item = api.getPaths().get(path);
+        if (item == null) return;
+        Operation operation = operation(item, method);
+        if (operation != null) operation.summary(summary).description(description).tags(List.of(tag));
+    }
+
+    private Operation operation(PathItem item, String method) {
+        return switch (method) {
+            case "get" -> item.getGet();
+            case "post" -> item.getPost();
+            case "delete" -> item.getDelete();
+            case "patch" -> item.getPatch();
+            default -> null;
+        };
+    }
+
+    private void addPlanned(OpenAPI api, String path, String method, String summary, String description, String tag) {
+        Schema<?> responseSchema = new Schema<>().type("object").addProperty("status", new Schema<>().type("string").example("planned"))
+                .addProperty("message", new Schema<>().type("string").example("아직 구현되지 않은 예정 API입니다."));
+        ApiResponse response = new ApiResponse().description("예정 API — 현재 서버에 구현되어 있지 않아 호출하면 404가 반환됩니다.")
+                .content(new Content().addMediaType("application/json", new MediaType().schema(responseSchema)));
+        Operation operation = new Operation().summary(summary).description(description)
+                .tags(List.of(tag)).responses(new ApiResponses().addApiResponse("501", response));
+        PathItem item = new PathItem();
+        switch (method) {
+            case "get" -> item.setGet(operation);
+            case "post" -> item.setPost(operation);
+            case "patch" -> item.setPatch(operation);
+            default -> throw new IllegalArgumentException("Unsupported planned method: " + method);
+        }
+        api.path(path, item);
+    }
+}
