@@ -40,6 +40,7 @@ public class DemoOrderScheduler {
     private boolean demoOrdersEnabled;
     private final List<JsonNode> orders = new ArrayList<>();
     private int nextOrderIndex;
+    private java.time.LocalDate alignedDate;
     private boolean legacySeedChecked;
 
     public DemoOrderScheduler(JdbcTemplate jdbc, ObjectMapper mapper,
@@ -67,11 +68,12 @@ public class DemoOrderScheduler {
         return orders.size();
     }
 
-    // 매초 현재 시각에 도달한 시연 주문만 DB에 저장합니다.
+    // 설정된 간격으로 현재 시각에 도달한 시연 주문만 DB에 저장합니다.
     @Scheduled(fixedDelayString = "${app.demo-orders.interval-ms:1000}")
     public synchronized void insertNextOrder() {
         if (!demoOrdersEnabled) return;
         if (orders.isEmpty()) return;
+        if (!java.time.LocalDate.now(SEOUL).equals(alignedDate)) alignToVisitDate();
 
         if (!legacySeedChecked) {
             transactions.executeWithoutResult(status -> removeOldBulkDemoRows());
@@ -268,6 +270,8 @@ public class DemoOrderScheduler {
             return new SyncResult(dueOrders.size(), pendingOrders, futureRowsToRemove.size());
         });
         SyncResult safeResult = result == null ? new SyncResult(0, 0, 0) : result;
+        alignedDate = today;
+        nextOrderIndex = 0;
         return Map.of("date", today.toString(), "loadedOrders", safeResult.loadedOrders(),
                 "pendingOrders", safeResult.pendingOrders(), "removedFutureOrders", safeResult.removedFutureOrders());
     }
