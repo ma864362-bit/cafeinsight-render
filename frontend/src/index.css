@@ -456,6 +456,12 @@ main {
   height: 100%;
   overflow: visible;
 }
+.chart.bar-chart {
+  height: 280px;
+  margin-top: 28px;
+  padding: 0;
+  overflow: visible;
+}
 .grid-line {
   stroke: #edf0f5;
   stroke-width: 1;

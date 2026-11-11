@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 // 왼쪽 메뉴: 화면 이름, 실제 화면 키, 아이콘 순서로 적습니다.
 const menuItems = [
@@ -98,7 +99,7 @@ function useSalesData(period) {
         .finally(() => { pending = false; });
     };
     load();
-    const timer = window.setInterval(load, 2000);
+    const timer = window.setInterval(load, 30000);
     return () => { active = false; window.clearInterval(timer); };
   }, [from, to, rangeKey]);
   const dataMatchesRange = data?.from === from && data?.to === to;
@@ -109,31 +110,28 @@ function useSalesData(period) {
 function RevenueChart({ selectedStore, setSelectedStore, period, setPeriod, data, state }) {
   const availableStores = data?.stores ?? [];
   const selected = availableStores.find(item => item.id === selectedStore);
-
-  const liveSalesByTime = new Map();
-  (data?.liveTrend ?? [])
-    .filter(row => selectedStore === "all" || String(row.storeId) === selectedStore)
-    .forEach(row => liveSalesByTime.set(row.time, (liveSalesByTime.get(row.time) ?? 0) + Number(row.sales || 0)));
-  const liveEntries = [...liveSalesByTime.entries()].map(([time, sales]) => {
-    const [hour, minute, second = 0] = time.split(":").map(Number);
-    return { time: `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:${String(second).padStart(2, "0")}`, seconds: hour * 3600 + minute * 60 + second, sales };
-  }).filter(entry => entry.seconds >= 7 * 3600 && entry.seconds < 23 * 3600)
-    .sort((a, b) => a.seconds - b.seconds);
-  const dayBoundaryHours = [7, 9, 11, 13, 15, 17, 19, 21, 23];
-  let cumulativeLiveSales = 0;
-  const liveRows = [
-    { label: "07:00", seconds: 7 * 3600, sales: 0, intervalSales: 0, intervalLabel: "07:00 영업 시작" },
-    ...liveEntries.map(entry => {
-      cumulativeLiveSales += entry.sales;
-      return {
-        label: entry.time,
-        seconds: entry.seconds,
-        sales: cumulativeLiveSales,
-        intervalSales: entry.sales,
-        intervalLabel: `${entry.time} 주문`,
-      };
-    }),
-  ];
+  const nowParts = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date()).map(part => [part.type, part.value]));
+  const currentSeconds = Number(nowParts.hour) * 3600 + Number(nowParts.minute) * 60 + Number(nowParts.second);
+  const liveBuckets = new Map();
+  (data?.liveTrend ?? []).forEach(row => {
+    if (selectedStore !== "all" && String(row.storeId) !== selectedStore) return;
+    const [hour, minute, second = 0] = row.time.split(":").map(Number);
+    const minutes = hour * 60 + minute;
+    if (minutes < 7 * 60 || minutes >= 23 * 60 || hour * 3600 + minute * 60 + second > currentSeconds) return;
+    const bucketMinute = Math.floor(minutes / 15) * 15;
+    const label = `${String(Math.floor(bucketMinute / 60)).padStart(2, "0")}:${String(bucketMinute % 60).padStart(2, "0")}`;
+    liveBuckets.set(label, (liveBuckets.get(label) ?? 0) + Number(row.sales || 0));
+  });
+  const liveRows = [];
+  let cumulativeSales = 0;
+  const currentBucket = Math.min(22 * 60 + 45, Math.floor(currentSeconds / (15 * 60)) * 15);
+  for (let bucketMinute = 7 * 60; bucketMinute <= currentBucket; bucketMinute += 15) {
+    const label = `${String(Math.floor(bucketMinute / 60)).padStart(2, "0")}:${String(bucketMinute % 60).padStart(2, "0")}`;
+    cumulativeSales += liveBuckets.get(label) ?? 0;
+    liveRows.push({ label, sales: cumulativeSales });
+  }
 
   const periodRows = (selectedStore === "all" ? (data?.daily ?? []) : (selected?.daily ?? []))
     .map(row => ({
@@ -142,35 +140,15 @@ function RevenueChart({ selectedStore, setSelectedStore, period, setPeriod, data
     }));
   const isLive = period === "하루";
   const chartRows = isLive ? liveRows : periodRows;
-  const chartValues = chartRows.map(row => Number(row.sales || 0) / 10000);
-  const chartLabels = chartRows.map(row => row.label);
+  const chartData = chartRows.map(row => ({ ...row, chartValue: Number(row.sales || 0) / 10000 }));
+  const chartValues = chartData.map(row => row.chartValue);
   const chartScale = storeChartScales[selected?.name ?? "all"] ?? storeChartScales.all;
   const observedMax = Math.max(0, ...chartValues);
-  const max = observedMax > chartScale.max ? Math.ceil(observedMax / 10) * 10 : chartScale.max;
-  const coords = chartValues.map((value, index) => ({
-    x: isLive
-      ? 8 + ((chartRows[index].seconds - 7 * 3600) / (16 * 3600)) * 584
-      : chartValues.length < 2 ? 300 : 8 + index * 584 / (chartValues.length - 1),
-    y: 184 - value / max * 160,
-  }));
-  const stepLine = coords.length
-    ? `M ${coords[0].x},${coords[0].y}${coords.slice(1).map(point => ` H ${point.x} V ${point.y}`).join("")}`
-    : "";
-  const periodLine = coords.length
-    ? `M ${coords.map(point => `${point.x},${point.y}`).join(" L ")}`
-    : "";
-  const stepArea = coords.length
-    ? `M ${coords[0].x},184 L ${coords[0].x},${coords[0].y}${coords.slice(1).map(point => ` H ${point.x} V ${point.y}`).join("")} L ${coords.at(-1).x},184 Z`
-    : "";
-  const periodArea = coords.length
-    ? `M ${coords[0].x},184 L ${coords.map(point => `${point.x},${point.y}`).join(" L ")} L ${coords.at(-1).x},184 Z`
-    : "";
-  const labelInterval = Math.max(1, Math.ceil(chartLabels.length / 6));
-  const visibleLabels = isLive
-    ? dayBoundaryHours.map(hour => `${String(hour).padStart(2, "0")}:00`)
-    : chartLabels.filter((_, index) => index % labelInterval === 0 || index === chartLabels.length - 1);
+  const max = isLive
+    ? Math.max(10, Math.ceil(observedMax * 1.1 / 10) * 10)
+    : observedMax > chartScale.max ? Math.ceil(observedMax / 10) * 10 : chartScale.max;
+  const labelInterval = isLive ? 7 : Math.max(0, Math.ceil(chartData.length / 6) - 1);
   const filterStores = [{ id: "all", name: "전체 매장" }, ...availableStores];
-  const latestLiveIndex = isLive ? chartRows.findLastIndex(row => Number(row.intervalSales) > 0) : -1;
   return <section className="panel" style={{ "--chart-color": chartScale.color, "--chart-fill": chartScale.fill }}>
     <div className="panel-head"><div><h2>매출 추이 {isLive && <span className="live-chart-badge"><i />실시간</span>}</h2></div><PeriodSelector period={period} setPeriod={setPeriod} /></div>
     <div className="chart-store-filter" aria-label="매장 선택">
@@ -178,15 +156,21 @@ function RevenueChart({ selectedStore, setSelectedStore, period, setPeriod, data
     </div>
     {state === "loading" && <p className="chart-message">데이터베이스에서 매출을 불러오는 중입니다.</p>}
     {state === "error" && <p className="chart-message">매출 정보를 불러오지 못했습니다. Spring Boot와 MySQL 연결을 확인하세요.</p>}
-    {state === "ready" && !chartRows.some(row => Number(row.sales) > 0) && <p className="chart-message">{isLive ? "오늘 저장된 주문이 없습니다. 첫 주문을 기다리는 중입니다." : "선택한 기간에 저장된 매출이 없습니다."}</p>}
-    {state === "ready" && chartRows.some(row => Number(row.sales) > 0) && <div className="chart live-step-chart">
-      <div className="axis"><span>{max.toFixed(0)}만</span><span>{(max * .75).toFixed(0)}만</span><span>{(max * .5).toFixed(0)}만</span><span>{(max * .25).toFixed(0)}만</span><span>0</span></div>
-      <svg viewBox="0 0 600 200" role="img" aria-label={`${selected?.name ?? "전체 매장"} ${period} 매출 그래프`}>
-        {[24, 64, 104, 144, 184].map(y => <line key={y} x1="0" y1={y} x2="600" y2={y} className="grid-line" />)}
-        <path d={isLive ? stepArea : periodArea} className="area" /><path d={isLive ? stepLine : periodLine} className="current-line" />
-        {coords.map((point, index) => (!isLive || index === latestLiveIndex) && <circle key={`${chartLabels[index]}-${index}`} cx={point.x} cy={point.y} r={isLive ? "5" : "3"} className={isLive ? "point latest-point" : "point"}><title>{isLive ? `${chartRows[index].intervalLabel} · 주문 매출 ${formatCurrency(chartRows[index].intervalSales)} · 누적 ${formatCurrency(chartRows[index].sales)}` : `${chartLabels[index]} · ${formatCurrency(chartRows[index].sales)} · ${Number(chartRows[index].orderCount || 0).toLocaleString("ko-KR")}건`}</title></circle>)}
-      </svg>
-      <div className="x-axis">{visibleLabels.map((label, index) => <span key={`${label}-${index}`}>{label}</span>)}</div>
+    {state === "ready" && !chartData.some(row => Number(row.sales) > 0) && <p className="chart-message">{isLive ? "오늘 저장된 주문이 없습니다. 첫 주문을 기다리는 중입니다." : "선택한 기간에 저장된 매출이 없습니다."}</p>}
+    {state === "ready" && chartData.some(row => Number(row.sales) > 0) && <div className="chart bar-chart" role="img" aria-label={`${selected?.name ?? "전체 매장"} ${period} 누적 매출 막대그래프`}>
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={chartData} margin={{ top: 16, right: 12, left: 0, bottom: 2 }}>
+          <CartesianGrid vertical={false} stroke="#edf0f5" />
+          <XAxis dataKey="label" interval={labelInterval} tick={{ fill: "#8b93a1", fontSize: 10 }} tickLine={false} axisLine={{ stroke: "#e5e9ee" }} minTickGap={12} />
+          <YAxis domain={[0, max]} tickFormatter={value => `${Number(value).toFixed(isLive ? 1 : 0)}만`} tick={{ fill: "#8b93a1", fontSize: 10 }} tickLine={false} axisLine={false} width={48} />
+          <Tooltip
+            labelFormatter={label => isLive ? `${label} 구간까지 누적` : label}
+            formatter={value => [formatCurrency(Number(value) * 10000), isLive ? "누적 매출" : "매출"]}
+            contentStyle={{ border: "1px solid #e5e9ee", borderRadius: 10, boxShadow: "0 8px 24px rgba(26, 39, 52, .12)" }}
+          />
+          <Bar dataKey="chartValue" name={isLive ? "누적 매출" : "매출"} fill="var(--chart-color, #426b5b)" radius={[4, 4, 0, 0]} maxBarSize={isLive ? 14 : 38} isAnimationActive animationDuration={300} />
+        </BarChart>
+      </ResponsiveContainer>
     </div>}
   </section>;
 }
@@ -259,7 +243,7 @@ function LiveOrdersPanel() {
       })
       .catch(() => { if (active) setFeedState("error"); });
     load();
-    const timer = window.setInterval(load, 2000);
+    const timer = window.setInterval(load, 30000);
     return () => { active = false; window.clearInterval(timer); };
   }, []);
   const ordersByStore = new Map();
