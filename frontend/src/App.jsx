@@ -16,9 +16,10 @@ const formatCurrency = (value) => `₩ ${Math.round(value).toLocaleString("ko-KR
 const won = formatCurrency;
 const DEMO_SESSION_KEY = "cafe-insight-demo-session";
 const DEMO_ACCOUNT_KEY = "cafe-insight-demo-account";
+const DEMO_PAGE_KEY = "cafe-insight-demo-page";
 
 function readDemoStorage(key) {
-  try { return window.localStorage.getItem(key); }
+  try { return window.sessionStorage.getItem(key); }
   catch { return null; }
 }
 
@@ -834,19 +835,27 @@ export default function App() {
     setLoginAccount(savedAccount);
     setIsLoggedIn(true);
     try {
-      window.localStorage.setItem(DEMO_SESSION_KEY, "active");
-      window.localStorage.setItem(DEMO_ACCOUNT_KEY, savedAccount);
-    } catch {}
+      window.sessionStorage.setItem(DEMO_SESSION_KEY, "active");
+      window.sessionStorage.setItem(DEMO_ACCOUNT_KEY, savedAccount);
+    } catch { /* 브라우저 저장소를 사용할 수 없어도 로그인 화면은 계속 동작합니다. */ }
   }
   function logOutDemoSession() {
     try {
-      window.localStorage.removeItem(DEMO_SESSION_KEY);
-      window.localStorage.removeItem(DEMO_ACCOUNT_KEY);
-    } catch {}
+      window.sessionStorage.removeItem(DEMO_SESSION_KEY);
+      window.sessionStorage.removeItem(DEMO_ACCOUNT_KEY);
+      window.sessionStorage.removeItem(DEMO_PAGE_KEY);
+    } catch { /* 브라우저 저장소를 사용할 수 없어도 로그아웃은 계속합니다. */ }
     setActivePage("dashboard");
     setIsLoggedIn(false);
   }
-  const [activePage, setActivePage] = useState("dashboard");
+  const [activePage, setActivePage] = useState(() => {
+    const savedPage = readDemoStorage(DEMO_PAGE_KEY);
+    return menuItems.some(([id]) => id === savedPage) ? savedPage : "dashboard";
+  });
+  useEffect(() => {
+    if (!isLoggedIn) return;
+    try { window.sessionStorage.setItem(DEMO_PAGE_KEY, activePage); } catch { /* 저장소가 차단되면 현재 화면만 유지합니다. */ }
+  }, [activePage, isLoggedIn]);
   const [period, setPeriod] = useState("7일");
   const [selectedStore, setSelectedStore] = useState("all");
   const [notifications, setNotifications] = useState(initialNotifications);
