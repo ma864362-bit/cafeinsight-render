@@ -232,23 +232,53 @@ public class IntegrationService {
                     context.append("\n매장: ").append(row.get("name"))
                             .append(", 매출: ").append(row.get("totalSales"))
                             .append("원, 주문: ").append(row.get("orderCount"))
-                            .append("건, 이전 7일 대비 매출 변화율: ").append(row.get("changeRate"));
+                            .append("건, 이전 기간 대비 변화율: ").append(row.get("changeRate"))
+                            .append("\n  일별 매출: ").append(row.get("daily"))
+                            .append("\n  시간대별 매출: ").append(row.get("hourly"));
                 }
             }
         }
-        return callGroq("다음은 카페 매장 DB의 최근 7일 매출 요약입니다. 제공된 수치만 근거로 한국어로 간결하게 답하세요. "
-                + "원인을 단정하거나 없는 데이터를 만들어내지 마세요. 수치로 확인되지 않는 내용은 추정이라고 표시하세요.\n"
-                + context + "\n사용자 질문: " + question.trim());
+        String systemPrompt = "당신은 Cafe Insight 매출 관리 사이트의 친절한 한국어 도움말 도우미입니다. "
+                + "사용자는 사이트 사용법이나 매출에 관해 질문합니다. 질문에 먼저 직접 답하고, 쉬운 표현으로 2~5문장 이내로 설명하세요. "
+                + "사이트 사용법은 아래 [사이트 안내]를 기준으로 설명하고 API, 서버 코드, 시연 데이터 같은 내부 구현 이야기는 사용자가 묻지 않는 한 꺼내지 마세요. "
+                + "매출 질문에는 아래 제공된 수치와 기간만 사용하세요. 변화율은 오늘을 제외한 완료된 날짜끼리 비교합니다. "
+                + "자료에 없는 값이나 원인은 만들어내지 말고, 확인할 수 없다고 분명히 말하세요. 필요하면 사용자가 어느 매장 또는 기간을 말하는지 짧게 물어보세요. "
+                + "장황한 서론, 반복되는 결론, 마크다운 표는 쓰지 마세요.";
+        String userPrompt = "[사이트 안내]\n"
+                + "- 대시보드: 전체 매출과 매장별 요약을 확인합니다.\n"
+                + "- 매출 분석·비교: 하루, 7일, 한 달을 선택하고 매장별 그래프를 볼 수 있습니다. 하루는 오늘의 주문을 시간대별 누적으로 표시하고, 7일과 한 달은 날짜별 매출을 표시합니다.\n"
+                + "- 하루는 한국 시간 기준 오늘, 7일은 오늘 포함 7일, 한 달은 오늘 포함 30일입니다.\n"
+                + "- 그래프 위 매장 선택에서 특정 지점 또는 전체 매장을 선택할 수 있습니다.\n"
+                + "- 매출 자료는 약 30초 간격으로 다시 조회됩니다.\n"
+                + "- AI 매출 분석은 매장별 최근 7일 매출을 분석합니다.\n"
+                + "- 문의하기에서는 자주 묻는 질문을 확인하거나 이 질문 칸으로 추가 질문을 보낼 수 있습니다.\n\n"
+                + "[최근 7일 매출 자료]\n" + context + "\n\n[사용자 질문]\n" + question.trim();
+        return callGroq(systemPrompt, userPrompt);
     }
 
     private Map<String, Object> callGroq(String prompt) {
+        return callGroq("당신은 카페 매출 분석 도우미입니다. 한국어로 간결하고 정확하게 답하세요.", prompt);
+    }
+
+    private Map<String, Object> callGroq(String systemPrompt, String prompt) {
         if (!groqModel.matches("[A-Za-z0-9._/-]+")) {
             return failure("Groq", "GROQ_MODEL 값이 올바르지 않습니다.");
         }
         try {
-            String body = mapper.writeValueAsString(Map.of(
-                    "model", groqModel,
-                    "messages", List.of(Map.of("role", "user", "content", prompt))));
+            String combinedPrompt = systemPrompt + "\n\n" + prompt;
+            Map<String, Object> requestBody = new java.util.LinkedHashMap<>();
+            requestBody.put("model", groqModel);
+            requestBody.put("messages", List.of(Map.of("role", "user", "content", combinedPrompt)));
+            requestBody.put("max_completion_tokens", 700);
+            if (groqModel.equals("qwen/qwen3.8-27b")) {
+                requestBody.put("reasoning_effort", "none");
+                requestBody.put("reasoning_format", "hidden");
+                requestBody.put("temperature", 0.7);
+                requestBody.put("top_p", 0.8);
+            } else {
+                requestBody.put("temperature", 0.2);
+            }
+            String body = mapper.writeValueAsString(requestBody);
             HttpRequest request = HttpRequest.newBuilder(URI.create("https://api.groq.com/openai/v1/chat/completions"))
                     .timeout(TIMEOUT)
                     .header("Content-Type", "application/json")

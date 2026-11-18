@@ -868,6 +868,18 @@ function AiPage() {
 function MessagesPage(){const [messages,setMessages]=useState(initialMessages);const [selected,setSelected]=useState(1);const [reply,setReply]=useState("");const [sent,setSent]=useState([]);const current=messages.find(m=>m.id===selected);function selectMessage(id){setSelected(id);setMessages(prev=>prev.map(m=>m.id===id?{...m,unread:false}:m));setReply("");}
  return <><PageTitle label="MESSAGES" title="메시지" description="매장 담당자에게 받은 메시지를 확인합니다."/><div className="message-layout"><section className="panel"><h2>받은 메시지</h2><div className="message-items">{messages.map(m=><button type="button" key={m.id} className={`message-preview ${selected===m.id?"selected":""}`} onClick={()=>selectMessage(m.id)}><span><strong>{m.name}</strong>{m.unread&&<i className="unread-dot"/>}</span><small>{m.subject}</small><em>{m.time}</em></button>)}</div></section><section className="panel message-detail"><span className="status-pill">매장 메시지</span><h2>{current.subject}</h2><p className="muted">{current.name} · {current.time}</p><div className="message-body">{current.body}</div>{sent.filter(x=>x.id===selected).map((x,i)=><div className="sample-reply" key={i}><strong>내 답장 (화면 예시)</strong><p>{x.text}</p></div>)}<form className="ai-question-form" onSubmit={e=>{e.preventDefault();if(reply.trim()){setSent(s=>[...s,{id:selected,text:reply.trim()}]);setReply("");}}}><input aria-label="메시지 답장" value={reply} onChange={e=>setReply(e.target.value)} placeholder="답장 내용을 입력하세요"/><button type="submit">답장</button></form><p className="page-note">답장은 화면에서만 표시되며 서버로 전송되지 않습니다.</p></section></div></>;
 }
+const supportFaqs = [
+  ["오늘 매출은 어디에서 확인할 수 있나요?", "대시보드 또는 매출 분석·비교에서 ‘하루’를 선택하면 오늘 매출과 주문 흐름을 확인할 수 있습니다."],
+  ["지난 7일이나 한 달 매출도 볼 수 있나요?", "매출 그래프 위의 기간 선택에서 ‘7일’ 또는 ‘한 달’을 선택하세요. 오늘을 포함한 해당 기간의 날짜별 매출을 확인할 수 있습니다."],
+  ["특정 매장 매출만 보려면 어떻게 하나요?", "매출 그래프 위의 매장 선택에서 확인하려는 지점을 누르면 해당 매장 데이터만 표시됩니다."],
+  ["매출 변화율은 어떤 기간을 비교하나요?", "선택한 기간의 완료된 날짜 매출을 직전 같은 길이의 기간과 비교합니다. 오늘 매출은 아직 집계 중이므로 변화율 계산에서 제외됩니다."],
+  ["매출이나 운영에 대해 추가로 물어보려면 어떻게 하나요?", "아래 AI 질문 칸에 궁금한 내용을 입력하면 최근 매출 자료를 바탕으로 답변을 받을 수 있습니다."],
+];
+function ContactPage(){
+  const [question,setQuestion]=useState("");const [answer,setAnswer]=useState("");const [error,setError]=useState("");const [busy,setBusy]=useState(false);
+  async function askAi(event){event.preventDefault();const text=question.trim();if(!text||busy)return;setBusy(true);setAnswer("");setError("");try{const response=await fetch(`${API_BASE}/api/integrations/groq/ask`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question:text})});const result=await response.json().catch(()=>null);if(!response.ok||!result?.ok)throw new Error(result?.message||"AI 답변을 받지 못했습니다. 서버 연결을 확인하세요.");setAnswer(result.answer||"");}catch(cause){setError(cause.message||"AI 문의를 보내지 못했습니다.");}finally{setBusy(false);}}
+  return <><PageTitle label="SUPPORT" title="문의하기" description="자주 묻는 질문을 확인하거나 AI에게 직접 질문해 보세요."/><section className="panel support-faq"><div className="panel-head"><div><h2>자주 묻는 질문</h2><p>서비스 사용과 매출 데이터에 관한 안내입니다.</p></div></div><div className="faq-list">{supportFaqs.map(([q,a])=><details className="faq-item" key={q}><summary>{q}<span aria-hidden="true">⌄</span></summary><p>{a}</p></details>)}</div></section><section className="panel support-ai"><div className="panel-head"><div><h2>AI에게 질문하기</h2><p>서비스나 매출에 관해 궁금한 내용을 입력하세요.</p></div><span className="support-ai-badge">Groq AI</span></div><form className="support-question-form" onSubmit={askAi}><label htmlFor="support-question">질문</label><textarea id="support-question" value={question} onChange={event=>setQuestion(event.target.value)} maxLength={500} placeholder="예: 매출 변화율은 어떤 방식으로 계산되나요?"/><div className="support-question-actions"><small>{question.length}/500</small><button type="submit" className="primary-action" disabled={busy||!question.trim()}>{busy?"답변을 준비하고 있어요…":"질문하기"}</button></div></form>{error&&<p className="support-error" role="alert">{error}</p>}{answer&&<div className="support-answer" aria-live="polite"><strong>AI 답변</strong><p>{answer}</p></div>}</section></>;
+}
 function NotificationsPage({notifications,unreadCount,error,onRead,onReadAll}){return <><PageTitle label="NOTIFICATIONS" title="알림" description="07:00~23:00 주문의 한 시간 매출 변동을 확인합니다."><button type="button" className="outline-action" onClick={onReadAll} disabled={!unreadCount}>모두 읽음 처리</button></PageTitle><section className="panel"><div className="panel-head"><div><h2>전체 알림</h2><p>읽지 않은 알림 {unreadCount}개 · 최근 {notifications.length}개</p></div></div>{error&&<p className="live-orders-empty">{error}</p>}{!error&&!notifications.length&&<p className="live-orders-empty">아직 생성된 매출 알림이 없습니다.</p>}<div className="notification-list">{notifications.map(n=><button type="button" key={n.id} onClick={()=>onRead(n.id)} className={`notification-item ${n.read?"is-read":""}`}><span className="notice-dot"/><span><span className="notification-tag">{n.type}</span><strong>{n.title}</strong><small>{n.detail}</small><em>{n.time} · {n.read?"읽음":"읽지 않음 (클릭하여 읽기)"}</em></span></button>)}</div></section></>}
 
 function LoginPage({ onLogin }) {
@@ -921,7 +933,7 @@ export default function App() {
   }
   const [activePage, setActivePage] = useState(() => {
     const savedPage = readDemoStorage(DEMO_PAGE_KEY);
-    return menuItems.some(([id]) => id === savedPage) ? savedPage : "dashboard";
+    return menuItems.some(([id]) => id === savedPage) || savedPage === "contact" ? savedPage : "dashboard";
   });
   useEffect(() => {
     if (!isLoggedIn) return;
@@ -1008,7 +1020,7 @@ export default function App() {
   };
   const markRead = id => updateRead(`/api/notifications/${id}/read`, "PATCH");
   const markAllRead = () => updateRead("/api/notifications/read-all", "POST");
-  const activeLabel = menuItems.find(([id]) => id === activePage)?.[1] || "대시보드";
+  const activeLabel = menuItems.find(([id]) => id === activePage)?.[1] || (activePage === "contact" ? "문의하기" : "대시보드");
   if (!isLoggedIn) return <LoginPage onLogin={logInDemoSession} />;
   return <div className="app-shell">
     {newAlert && <button type="button" className="notification-toast" role="status" aria-live="polite" onClick={() => { setNewAlert(null); setActivePage("notifications"); }}>
@@ -1018,7 +1030,7 @@ export default function App() {
       <div className="brand"><CoffeeLogo /><span>Cafe Insight</span></div>
       <div className="nav-caption">WORKSPACE</div>
       <nav className="nav-list" aria-label="주 메뉴">{menuItems.map(([id, label, icon]) => <button type="button" key={id} className={`nav-item ${activePage === id ? "active" : ""}`} onClick={() => setActivePage(id)}><span aria-hidden="true">{icon}</span>{label}{id === "notifications" && unreadCount > 0 && <b className="notification-badge">{unreadCount}</b>}</button>)}</nav>
-      <div className="sidebar-bottom"><div className="help-card"><div className="help-icon">?</div><strong>도움이 필요하신가요?</strong><p>서비스 이용에 궁금한 점이 있다면 확인해 보세요.</p><button type="button" onClick={() => setActivePage("messages")}>문의하기 →</button></div><div className="profile"><span className="avatar">관</span><span><strong>매장 관리자</strong><small>{loginAccount}</small></span><button type="button" className="logout-button" onClick={logOutDemoSession}>로그아웃</button></div></div>
+      <div className="sidebar-bottom"><div className="help-card"><div className="help-icon">?</div><strong>도움이 필요하신가요?</strong><p>서비스 이용에 궁금한 점이 있다면 확인해 보세요.</p><button type="button" onClick={() => setActivePage("contact")}>문의하기 →</button></div><div className="profile"><span className="avatar">관</span><span><strong>매장 관리자</strong><small>{loginAccount}</small></span><button type="button" className="logout-button" onClick={logOutDemoSession}>로그아웃</button></div></div>
     </aside>
     <main><header className="topbar"><div className="mobile-brand"><CoffeeLogo className="coffee-logo coffee-logo-small" /><span>Cafe Insight</span></div><div className="search"><span aria-hidden="true">⌕</span><input placeholder="매장 또는 메뉴 검색" aria-label="매장 또는 메뉴 검색" /></div><div className="top-actions"><span>{activeLabel}</span><i /><button type="button" className="icon-button notification-trigger" aria-label={`알림 ${unreadCount}개`} onClick={() => setActivePage("notifications")}>♧{unreadCount > 0 && <span className="notification-badge">{unreadCount}</span>}</button><span className="top-avatar">관</span><button type="button" className="top-logout-button" onClick={logOutDemoSession}>로그아웃</button></div></header>
       <div className="content">
@@ -1028,6 +1040,7 @@ export default function App() {
         {activePage === "factors" && <FactorsPage/>}
         {activePage === "ai" && <AiPage/>}
         {activePage === "messages" && <MessagesPage/>}
+        {activePage === "contact" && <ContactPage/>}
         {activePage === "notifications" && <NotificationsPage notifications={notifications} unreadCount={unreadCount} error={notificationError} onRead={markRead} onReadAll={markAllRead}/>}
       </div>
     </main>

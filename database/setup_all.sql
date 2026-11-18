@@ -199,6 +199,23 @@ CREATE TABLE IF NOT EXISTS SALES_ORDERS (
     INDEX idx_sales_orders_store_time (store_id, ordered_at)
 );
 
+-- 완료된 한 시간 매출을 직전 한 시간과 비교한 알림입니다.
+CREATE TABLE IF NOT EXISTS NOTIFICATIONS (
+    notification_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    store_id BIGINT NOT NULL,
+    period_start DATETIME NOT NULL,
+    period_end DATETIME NOT NULL,
+    previous_sales DECIMAL(15,2) NOT NULL,
+    current_sales DECIMAL(15,2) NOT NULL,
+    change_percent DECIMAL(8,2) NOT NULL,
+    direction VARCHAR(10) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    read_at DATETIME NULL,
+    CONSTRAINT fk_notifications_store FOREIGN KEY (store_id) REFERENCES STORES(store_id),
+    UNIQUE KEY uq_notifications_store_period (store_id, period_end),
+    INDEX idx_notifications_recent (period_end, notification_id)
+);
+
 -- 상권 전체 업종의 분기 평균(매장 자체 매출과는 별도)입니다.
 CREATE TABLE IF NOT EXISTS COMMERCIAL_AREA_SALES_AVERAGES (
     benchmark_id BIGINT AUTO_INCREMENT PRIMARY KEY,

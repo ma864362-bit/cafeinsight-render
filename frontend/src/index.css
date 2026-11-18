@@ -1663,6 +1663,29 @@ main {
   .top-logout-button { padding:7px 8px; font-size:10px; }
 }
 
+/* Support and FAQ page */
+.support-faq,.support-ai { margin-bottom:16px; }
+.faq-list { display:flex; flex-direction:column; }
+.faq-item { border-bottom:1px solid var(--line); }
+.faq-item:first-child { border-top:1px solid var(--line); }
+.faq-item summary { display:flex; justify-content:space-between; align-items:center; gap:16px; padding:16px 4px; color:var(--ink); font-size:13px; font-weight:700; cursor:pointer; list-style:none; }
+.faq-item summary::-webkit-details-marker { display:none; }
+.faq-item summary span { color:var(--primary); font-size:16px; transition:transform .15s ease; }
+.faq-item[open] summary span { transform:rotate(180deg); }
+.faq-item p { margin:0; padding:0 30px 17px 4px; color:var(--muted); font-size:12px; line-height:1.8; }
+.support-ai-badge { flex:0 0 auto; border-radius:999px; padding:6px 10px; background:#edf5ef; color:#315e48; font-size:10px; font-weight:800; }
+.support-question-form { display:flex; flex-direction:column; gap:9px; }
+.support-question-form label { font-size:12px; font-weight:700; color:var(--ink); }
+.support-question-form textarea { width:100%; min-height:94px; resize:vertical; border:1px solid #dce2df; border-radius:8px; padding:12px; color:var(--ink); background:#fff; font:inherit; font-size:12px; line-height:1.6; }
+.support-question-form textarea:focus { outline:2px solid #dcebe0; border-color:#78a087; }
+.support-question-actions { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.support-question-actions small { color:var(--muted); font-size:10px; }
+.support-error { margin:14px 0 0; color:#aa3d3d; font-size:12px; line-height:1.6; }
+.support-answer { margin-top:16px; padding:16px; border:1px solid #d9e8dc; border-radius:9px; background:#f5faf6; }
+.support-answer strong { color:#275639; font-size:12px; }
+.support-answer p { margin:9px 0 0; color:#354b3b; font-size:12px; line-height:1.8; white-space:pre-wrap; overflow-wrap:anywhere; }
+@media(max-width:700px) { .support-question-actions { align-items:flex-end; } }
+
 .notification-toast {
   position: fixed;
   top: 20px;
