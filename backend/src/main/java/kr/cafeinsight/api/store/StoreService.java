@@ -5,6 +5,7 @@ import kr.cafeinsight.api.common.CommonCodeService;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -18,6 +19,11 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class StoreService {
+    private static final Set<String> PROTECTED_AREA_CODES = Set.of(
+            "SEOUL-ALLEY-INDEPENDENCE-01",
+            "SEOUL-TRADITIONAL-MANGWON",
+            "SEOUL-DEVELOPED-GANGNAM");
+
     private final JdbcTemplate jdbc;
     private final long adminUserId;
     private final CommonCodeService commonCodes;
@@ -35,7 +41,7 @@ public class StoreService {
                 SELECT s.store_id, s.store_name, s.store_address,
                        area_code.code_name AS area_type,
                        s.manager_name, s.opening_hours,
-                       status_code.code_name AS status, a.area_name
+                       status_code.code_name AS status, a.area_name, a.area_code
                 FROM STORES s
                 JOIN COMMERCIAL_AREAS a ON a.area_id = s.area_id
                 JOIN COMMON_CODES area_code
@@ -47,7 +53,8 @@ public class StoreService {
                 """, (rs, rowNum) -> mapRow(
                 rs.getLong("store_id"), rs.getString("store_name"), rs.getString("store_address"),
                 rs.getString("area_name"), rs.getString("area_type"), rs.getString("status"),
-                rs.getString("manager_name"), rs.getString("opening_hours")));
+                rs.getString("manager_name"), rs.getString("opening_hours"),
+                rs.getString("area_code")));
     }
 
     // 매장 하나를 추가합니다. 상권 행과 매장 행을 한 번에 저장합니다.
@@ -94,6 +101,16 @@ public class StoreService {
     // 삭제 대신 상태를 바꾸어 과거 매출 기록이 외래 키 때문에 사라지지 않게 합니다.
     @Transactional
     public void delete(long storeId) {
+        List<String> areaCodes = jdbc.query("""
+                SELECT a.area_code
+                FROM STORES s
+                JOIN COMMERCIAL_AREAS a ON a.area_id = s.area_id
+                WHERE s.store_id = ? AND s.status <> 'DELETED'
+                """, (rs, rowNum) -> rs.getString("area_code"), storeId);
+        if (areaCodes.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "매장을 찾을 수 없습니다.");
+        if (PROTECTED_AREA_CODES.contains(areaCodes.get(0))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "기본 매장 3개는 삭제할 수 없습니다.");
+        }
         int changed = jdbc.update("UPDATE STORES SET status = 'DELETED' WHERE store_id = ? AND status <> 'DELETED'", storeId);
         if (changed == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "매장을 찾을 수 없습니다.");
     }
@@ -103,7 +120,7 @@ public class StoreService {
                 SELECT s.store_id, s.store_name, s.store_address,
                        area_code.code_name AS area_type,
                        s.manager_name, s.opening_hours,
-                       status_code.code_name AS status, a.area_name
+                       status_code.code_name AS status, a.area_name, a.area_code
                 FROM STORES s
                 JOIN COMMERCIAL_AREAS a ON a.area_id = s.area_id
                 JOIN COMMON_CODES area_code
@@ -114,13 +131,15 @@ public class StoreService {
                 """, (rs, rowNum) -> mapRow(
                 rs.getLong("store_id"), rs.getString("store_name"), rs.getString("store_address"),
                 rs.getString("area_name"), rs.getString("area_type"), rs.getString("status"),
-                rs.getString("manager_name"), rs.getString("opening_hours")), id);
+                rs.getString("manager_name"), rs.getString("opening_hours"),
+                rs.getString("area_code")), id);
     }
 
     private StoreDto mapRow(long id, String name, String region, String area, String areaType,
-                            String status, String manager, String hours) {
+                            String status, String manager, String hours, String areaCode) {
         // DB의 이름을 React 화면에서 사용하는 이름으로 바꿔 줍니다.
         return new StoreDto(String.valueOf(id), name, region, area, areaType,
-                "ST-" + String.format("%03d", id), status, manager, hours);
+                "ST-" + String.format("%03d", id), status, manager, hours,
+                !PROTECTED_AREA_CODES.contains(areaCode));
     }
 }

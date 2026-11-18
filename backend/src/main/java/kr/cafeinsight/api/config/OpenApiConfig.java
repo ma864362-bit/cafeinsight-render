@@ -38,9 +38,13 @@ public class OpenApiConfig {
             describeExisting(openApi, "/api/orders", "get", "최근 주문 및 오늘 매장별 합계 조회", "오늘의 시연 주문 목록과 매장별 오늘 매출·주문 건수를 조회합니다.", "주문");
             describeExisting(openApi, "/api/orders/demo-date", "post", "시연 주문 날짜 맞추기", "시연 주문 데이터를 현재 날짜 기준으로 맞춥니다.", "주문");
             describeExisting(openApi, "/api/weather/test", "get", "기상청 단기예보 API 연결 테스트", "격자 좌표(nx, ny)의 단기예보 조회 서비스 연결을 테스트합니다.", "외부 연동");
+            describeExisting(openApi, "/api/integrations/status", "get", "외부 API 키 설정 상태", "한국은행 ECOS와 Groq 키의 설정 여부만 반환합니다. 키 값은 반환하지 않습니다.", "외부 연동");
+            describeExisting(openApi, "/api/integrations/ecos/test", "get", "한국은행 ECOS 연결 테스트", "한국은행 주요 경제지표를 조회합니다.", "외부 연동");
+            describeExisting(openApi, "/api/integrations/groq/test", "post", "Groq 연결 테스트", "시험 질문으로 AI 응답을 확인합니다.", "외부 연동");
+            describeExisting(openApi, "/api/integrations/groq/ask", "post", "Groq 매출 질문", "최근 7일 매출 요약과 질문을 Groq에 보내 답변을 받습니다.", "AI 분석");
 
             addPlanned(openApi, "/api/analyses/external-factors", "get", "주변 상권 외부요인 분석 (예정)", "예정 API입니다. 매장 주변 상권, 날씨, 행사 등 외부요인을 모아 매출과 함께 분석하도록 설계할 예정입니다.", "분석 (예정)");
-            addPlanned(openApi, "/api/analyses/ai-sales", "post", "AI 매출 분석 요청 (예정)", "예정 API입니다. 매장 ID와 분석 기간을 받아 AI 매출 요약 및 권장 사항을 생성하도록 설계할 예정입니다.", "분석 (예정)");
+            describeExisting(openApi, "/api/analyses/ai-sales", "post", "AI 매출 분석 요청", "선택한 매장과 1·7·30일 DB 매출을 Groq에 보내 분석 결과를 받습니다.", "AI 분석");
             addPlanned(openApi, "/api/ai/chat", "post", "AI에게 매출 질문 (예정)", "예정 API입니다. 질문과 선택한 매장 정보를 받아 AI 답변을 반환하도록 설계할 예정입니다.", "AI 질문 (예정)");
             addPlanned(openApi, "/api/messages", "get", "메시지 목록 조회 (예정)", "예정 API입니다. 관리자 메시지 목록과 읽음 상태를 조회하도록 설계할 예정입니다.", "메시지 (예정)");
             addPlanned(openApi, "/api/messages", "post", "메시지 전송 (예정)", "예정 API입니다. 수신자와 메시지 내용을 저장하고 전달하도록 설계할 예정입니다.", "메시지 (예정)");

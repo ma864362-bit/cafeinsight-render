@@ -196,25 +196,6 @@ function RevenueChart({ selectedStore, setSelectedStore, period, setPeriod, data
   </section>;
 }
 
-function AiQuestionBox() {
-  const [question, setQuestion] = useState("");
-  const [answer, setAnswer] = useState("");
-  function ask(event) {
-    event.preventDefault();
-    if (!question.trim()) return;
-    setAnswer(`질문: ${question.trim()}\n\n현재는 화면 예시라 실제 AI 답변을 생성하지 않습니다. OpenAI API를 Spring Boot 백엔드에 연결하면 선택한 매장과 기간의 매출 데이터를 바탕으로 원인과 개선 방안을 답하도록 만들 수 있습니다.`);
-  }
-  return <section className="panel ai-question-panel">
-    <div className="panel-head"><div><h2>AI에게 매출 질문하기</h2><p>매출 변화나 매장 운영에 대해 질문해 보세요.</p></div></div>
-    <p className="ai-question-hint">예: “이번 주 매출이 줄어든 이유가 뭐야?”</p>
-    <form className="ai-question-form" onSubmit={ask}>
-      <input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="궁금한 내용을 입력하세요." aria-label="AI에게 질문하기" />
-      <button type="submit">질문하기</button>
-    </form>
-    {answer && <div className="ai-answer"><strong>답변 안내</strong>{answer}</div>}
-  </section>;
-}
-
 function Dashboard({ period, setPeriod, selectedStore, setSelectedStore }) {
   const { data, state } = useSalesData(period);
   const storeRows = [...(data?.stores ?? [])].sort((a, b) => Number(b.totalSales) - Number(a.totalSales));
@@ -318,6 +299,10 @@ const branchInfo = [
   { id: "gangnam", name: "망원시장점", region: "서울특별시 마포구 월드컵로 74", areaType: "전통시장", code: "ST-002", status: "운영 중", manager: "이지현", hours: "07:30 ~ 22:30", lat: 37.5563, lon: 126.9103 },
   { id: "yeouido", name: "강남역점", region: "서울특별시 강남구 강남대로 지하 396", areaType: "발달상권", code: "ST-003", status: "운영 중", manager: "박서준", hours: "08:00 ~ 21:00", lat: 37.4979, lon: 127.0276 },
 ];
+const defaultStoreNames = new Set(branchInfo.map(store => store.name));
+function canDeleteStore(store) {
+  return Boolean(store) && (store.deletable ?? !defaultStoreNames.has(store.name));
+}
 // React가 요청을 보낼 Spring Boot 서버 주소입니다. 기본값은 로컬 개발 주소입니다.
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? "" : "http://localhost:8080")).replace(/\/$/, "");
 const KAKAO_MAP_KEY = (import.meta.env.VITE_KAKAO_MAP_KEY || "").trim();
@@ -547,6 +532,7 @@ function StoresPage() {
   }, [branches, saveLocation]);
 
   const selectedStore = branches.find((store) => store.id === selectedId);
+  const deletableBranches = branches.filter(canDeleteStore);
 
   // 등록 버튼을 누르면 서버가 켜져 있는지에 따라 저장 위치를 고릅니다.
   async function addStore(event) {
@@ -562,6 +548,7 @@ function StoresPage() {
       region: form.region.trim(),
       code: `ST-${String(nextCodeNumber).padStart(3, "0")}`,
       status: "운영 중",
+      deletable: true,
       manager: form.manager.trim(),
       hours: form.hours.trim(),
       x: 15 + ((branches.length * 19) % 70),
@@ -602,14 +589,16 @@ function StoresPage() {
 
   // DB에서는 매출 기록을 남기기 위해 실제 행을 지우지 않고 '삭제됨'으로 표시합니다.
   async function deleteStore() {
-    if (!deleteId) return;
+    if (!canDeleteStore(branches.find(store => store.id === deleteId))) return;
 
     if (saveLocation === "mysql") {
       try {
         const response = await fetch(`${STORE_API_URL}/${encodeURIComponent(deleteId)}`, {
           method: "DELETE",
         });
-        if (!response.ok) throw new Error("매장을 삭제하지 못했습니다.");
+        if (!response.ok) throw new Error(response.status === 403
+          ? "기본 매장 3개는 삭제할 수 없습니다."
+          : "매장을 삭제하지 못했습니다.");
       } catch (error) {
         window.alert(error.message || "매장을 삭제하지 못했습니다.");
         return;
@@ -650,10 +639,10 @@ function StoresPage() {
             type="button"
             className="outline-action danger-outline"
             onClick={() => {
-              setDeleteId(selectedId);
+              setDeleteId(canDeleteStore(selectedStore) ? selectedId : (deletableBranches[0]?.id ?? ""));
               setShowDeleteForm(true);
             }}
-            disabled={!branches.length || saveLocation === "checking"}
+            disabled={!deletableBranches.length || saveLocation === "checking"}
           >
             매장 삭제
           </button>
@@ -748,15 +737,15 @@ function StoresPage() {
             </div>
             <div className="delete-store-options">
               {branches.map((store) => (
-                <label key={store.id} className={deleteId === store.id ? "selected" : ""}>
-                  <input type="radio" name="delete-store" value={store.id} checked={deleteId === store.id} onChange={() => setDeleteId(store.id)} />
-                  <span><strong>{store.name}</strong><small>{store.region} · {store.code}</small></span>
+                <label key={store.id} className={`${deleteId === store.id ? "selected" : ""} ${canDeleteStore(store) ? "" : "protected"}`}>
+                  <input type="radio" name="delete-store" value={store.id} checked={deleteId === store.id} disabled={!canDeleteStore(store)} onChange={() => setDeleteId(store.id)} />
+                  <span><strong>{store.name}</strong><small>{canDeleteStore(store) ? `${store.region} · ${store.code}` : "기본 매장 · 삭제할 수 없음"}</small></span>
                 </label>
               ))}
             </div>
             <div className="store-form-actions">
               <button type="button" className="outline-action" onClick={() => setShowDeleteForm(false)}>취소</button>
-              <button type="button" className="danger-action" onClick={deleteStore} disabled={!deleteId}>선택한 매장 삭제</button>
+              <button type="button" className="danger-action" onClick={deleteStore} disabled={!canDeleteStore(branches.find(store => store.id === deleteId))}>선택한 매장 삭제</button>
             </div>
           </section>
         </div>
@@ -791,21 +780,87 @@ function FactorsPage() {
 }
 
 function AiPage() {
-  const examples = [
-    { name: "독립문역 1호점", signal: "문화시설·주거", text: "문화시설 방문과 인근 생활 수요가 함께 발생하는 시나리오를 가정합니다. 평일 오전과 주말 오후 매출을 나누어 확인해 보세요.", action: "오전 빠른 메뉴와 주말 음료·디저트 조합을 비교" },
-    { name: "망원시장점", signal: "시장·주거·나들이", text: "시장 방문객과 주거지 고객, 주말 나들이 수요가 섞이는 시나리오를 가정합니다. 평일 점심과 주말 오후 흐름을 살펴보세요.", action: "점심 피크 주문 처리와 포장 메뉴 구성을 검토" },
-    { name: "강남역점", signal: "업무·학원·쇼핑", text: "출퇴근·점심·저녁 방문 목적이 이어지는 시나리오를 가정합니다. 평일 시간대별 객단가와 주문 건수를 비교해 보세요.", action: "점심 시간 인력 배치와 저녁 세트 메뉴를 검토" },
-  ];
+  const [period, setPeriod] = useState("7일");
+  const [storeId, setStoreId] = useState("all");
+  const [question, setQuestion] = useState("");
+  const [analysis, setAnalysis] = useState(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const { data, state } = useSalesData(period);
+  const stores = data?.stores ?? [];
+  const selected = stores.find(store => String(store.id) === storeId);
+  const daily = storeId === "all" ? (data?.daily ?? []) : (selected?.daily ?? []);
+  const totalSales = Number(storeId === "all" ? data?.totalSales : selected?.totalSales) || 0;
+  const orderCount = Number(storeId === "all" ? data?.orderCount : selected?.orderCount) || 0;
+  const days = period === "하루" ? 1 : period === "7일" ? 7 : 30;
+  const currentSelection = `${period}:${storeId}`;
+  const selectionRef = useRef(currentSelection);
+  selectionRef.current = currentSelection;
+
+  useEffect(() => { setAnalysis(null); setError(""); }, [period, storeId]);
+
+  async function generateAnalysis(event) {
+    event.preventDefault();
+    if (busy || state !== "ready" || orderCount === 0) return;
+    const requestedSelection = selectionRef.current;
+    setBusy(true);
+    setAnalysis(null);
+    setError("");
+    try {
+      const response = await fetch(`${API_BASE}/api/analyses/ai-sales`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ storeId, days, question: question.trim() }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result?.ok) throw new Error(result?.message || "AI 분석을 받지 못했습니다.");
+      if (selectionRef.current === requestedSelection) {
+        setAnalysis({ answer: result.answer, model: result.model, time: new Date().toLocaleString("ko-KR") });
+      }
+    } catch (cause) {
+      if (selectionRef.current === requestedSelection) {
+        setError(cause.message || "AI 분석 서버에 연결하지 못했습니다.");
+      }
+    } finally { setBusy(false); }
+  }
+
   return <>
-    <PageTitle label="AI INSIGHTS" title="AI 매출 분석" description="매출 변화에 대해 질문하고, 매장별 분석 예시를 확인합니다." />
-    <div className="factor-grid">
-      {examples.map(item => <section className="panel ai-insight-card" key={item.name}>
-        <span className="status-pill">{item.signal}</span><h2>{item.name}</h2><p>{item.text}</p>
-        <div className="suggestion"><strong>추천 실행 방안</strong><span>{item.action}</span></div>
-      </section>)}
-    </div>
-    <AiQuestionBox />
-    <p className="page-note">분석과 답변은 화면 시연용 예시입니다. 실제 AI 모델이나 매출 데이터 분석 결과가 아닙니다.</p>
+    <PageTitle label="AI INSIGHTS" title="AI 매출 분석" description="저장된 매출을 선택한 매장과 기간에 맞춰 분석합니다." />
+    <section className="panel ai-sales-panel">
+      <div className="panel-head"><div><h2>분석 대상</h2><p>매장과 기간을 선택한 뒤 분석을 생성하세요.</p></div></div>
+      <div className="ai-sales-toolbar">
+        <label>매장 <select value={storeId} onChange={event => setStoreId(event.target.value)} disabled={busy}>
+          <option value="all">전체 매장</option>
+          {stores.map(store => <option key={store.id} value={store.id}>{store.name}</option>)}
+        </select></label>
+        <PeriodSelector period={period} setPeriod={setPeriod} />
+      </div>
+      {state === "loading" && <p className="ai-sales-message" role="status">매출 데이터를 불러오는 중입니다.</p>}
+      {state === "error" && <p className="ai-sales-message is-error" role="alert">매출 데이터를 불러오지 못했습니다. 서버 연결을 확인하세요.</p>}
+      {state === "ready" && <>
+        <p className="ai-sales-range">조회 기간 {data.from} ~ {data.to}{period === "하루" ? " · 오늘 매출은 진행 중입니다." : ""}</p>
+        <div className="ai-sales-metrics">
+          <div><span>매출</span><strong>{formatCurrency(totalSales)}</strong></div>
+          <div><span>주문 건수</span><strong>{orderCount.toLocaleString("ko-KR")}건</strong></div>
+          <div><span>평균 주문 금액</span><strong>{formatCurrency(orderCount ? totalSales / orderCount : 0)}</strong></div>
+        </div>
+      </>}
+    </section>
+    <section className="panel ai-sales-panel">
+      <div className="panel-head"><div><h2>Groq AI 분석</h2><p>현재 표시된 매출 수치와 일별·시간대별 흐름을 바탕으로 답합니다.</p></div></div>
+      <form className="ai-sales-form" onSubmit={generateAnalysis}>
+        <label htmlFor="ai-sales-question">추가로 궁금한 점 <span>(선택)</span></label>
+        <textarea id="ai-sales-question" value={question} onChange={event => setQuestion(event.target.value)} maxLength={500} placeholder="예: 이번 주 매출 변화와 개선 방안을 알려줘" />
+        <button type="submit" className="primary-action" disabled={busy || state !== "ready" || orderCount === 0}>{busy ? "분석하는 중..." : "AI 분석 생성"}</button>
+      </form>
+      {state === "ready" && orderCount === 0 && <p className="ai-sales-message">선택한 기간에 분석할 주문 데이터가 없습니다.</p>}
+      {error && <p className="ai-sales-message is-error" role="alert">{error}</p>}
+      {analysis && <div className="ai-sales-answer" aria-live="polite"><div><strong>분석 결과</strong><small>{analysis.time} · {analysis.model}</small></div><p>{analysis.answer}</p></div>}
+    </section>
+    {state === "ready" && daily.length > 0 && <section className="panel ai-sales-panel">
+      <div className="panel-head"><div><h2>분석에 사용한 일별 매출</h2><p>{period === "한 달" ? "최근 7일 표시 · AI 분석에는 선택한 한 달 전체를 사용합니다." : "선택한 기간의 일별 매출입니다."}</p></div></div>
+      <div className="ai-sales-daily">{daily.slice(-7).map(row => <div key={row.date}><span>{row.date}</span><strong>{formatCurrency(Number(row.sales) || 0)}</strong><small>{Number(row.orderCount || 0).toLocaleString("ko-KR")}건</small></div>)}</div>
+    </section>}
   </>;
 }
 function MessagesPage(){const [messages,setMessages]=useState(initialMessages);const [selected,setSelected]=useState(1);const [reply,setReply]=useState("");const [sent,setSent]=useState([]);const current=messages.find(m=>m.id===selected);function selectMessage(id){setSelected(id);setMessages(prev=>prev.map(m=>m.id===id?{...m,unread:false}:m));setReply("");}

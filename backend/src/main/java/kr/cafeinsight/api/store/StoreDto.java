@@ -9,5 +9,6 @@ public record StoreDto(
         String code,
         String status,
         String manager,
-        String hours
+        String hours,
+        boolean deletable
 ) {}
