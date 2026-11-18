@@ -789,38 +789,43 @@ function FactorsPage() {
   </>;
 }
 
+async function fetchAiSalesAnalysis(storeId, question) {
+  const response = await fetch(`${API_BASE}/api/analyses/ai-sales`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ storeId, days: 1, question }),
+  });
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result?.ok) throw new Error(result?.message || "AI 분석을 받지 못했습니다.");
+  return result;
+}
+
 function AiPage() {
   const [storeId, setStoreId] = useState("all");
   const [question, setQuestion] = useState("");
   const [analysis, setAnalysis] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const { data, state } = useSalesData("7일");
+  const { data, state } = useSalesData("하루");
   const stores = data?.stores ?? [];
   const selected = stores.find(store => String(store.id) === storeId);
-  const totalSales = Number(storeId === "all" ? data?.totalSales : selected?.totalSales) || 0;
   const orderCount = Number(storeId === "all" ? data?.orderCount : selected?.orderCount) || 0;
-  const currentSelection = storeId;
-  const selectionRef = useRef(currentSelection);
-  selectionRef.current = currentSelection;
+  const hasOrders = orderCount > 0;
+  const selectionRef = useRef(storeId);
+  const autoAnalysisKeyRef = useRef("");
+  selectionRef.current = storeId;
 
-  useEffect(() => { setAnalysis(null); setError(""); }, [storeId]);
+  useEffect(() => { setAnalysis(null); setError(""); setBusy(false); }, [storeId]);
 
   async function generateAnalysis(event) {
     event.preventDefault();
     if (busy || state !== "ready" || orderCount === 0) return;
-    const requestedSelection = selectionRef.current;
+    const requestedSelection = storeId;
     setBusy(true);
     setAnalysis(null);
     setError("");
     try {
-      const response = await fetch(`${API_BASE}/api/analyses/ai-sales`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ storeId, days: 7, question: question.trim() }),
-      });
-      const result = await response.json().catch(() => null);
-      if (!response.ok || !result?.ok) throw new Error(result?.message || "AI 분석을 받지 못했습니다.");
+      const result = await fetchAiSalesAnalysis(requestedSelection, question.trim());
       if (selectionRef.current === requestedSelection) {
         setAnalysis({ answer: result.answer, model: result.model, time: new Date().toLocaleString("ko-KR") });
       }
@@ -831,10 +836,29 @@ function AiPage() {
     } finally { setBusy(false); }
   }
 
+  useEffect(() => {
+    if (state !== "ready" || !hasOrders) return undefined;
+    const key = `${data?.to || "today"}:${storeId}`;
+    if (autoAnalysisKeyRef.current === key) return undefined;
+    autoAnalysisKeyRef.current = key;
+    setBusy(true);
+    setAnalysis(null);
+    setError("");
+    fetchAiSalesAnalysis(storeId, "오늘 현재까지의 실제 매출과 시간대별 흐름을 요약하고, 확인되는 내용과 오늘 운영에 참고할 제안을 알려줘.")
+      .then(result => {
+        if (autoAnalysisKeyRef.current === key && selectionRef.current === storeId) {
+          setAnalysis({ answer: result.answer, model: result.model, time: new Date().toLocaleString("ko-KR") });
+        }
+      })
+      .catch(cause => { if (autoAnalysisKeyRef.current === key && selectionRef.current === storeId) setError(cause.message || "AI 분석 서버에 연결하지 못했습니다."); })
+      .finally(() => { if (autoAnalysisKeyRef.current === key && selectionRef.current === storeId) setBusy(false); });
+    return undefined;
+  }, [state, storeId, data?.to, hasOrders]);
+
   return <>
-    <PageTitle label="AI INSIGHTS" title="AI 매출 분석" description="선택한 매장의 최근 7일 매출을 분석합니다." />
+    <PageTitle label="AI INSIGHTS" title="AI 매출 분석" description="실제 데이터베이스의 오늘 매출을 AI가 분석합니다." />
     <section className="panel ai-sales-panel">
-      <div className="panel-head"><div><h2>분석 대상</h2><p>매장을 선택한 뒤 분석을 생성하세요.</p></div></div>
+      <div className="panel-head"><div><h2>분석 대상</h2><p>매장을 선택하면 오늘 매출을 자동으로 분석합니다.</p></div></div>
       <div className="ai-sales-toolbar">
         <label>매장 <select value={storeId} onChange={event => setStoreId(event.target.value)} disabled={busy}>
           <option value="all">전체 매장</option>
@@ -843,25 +867,19 @@ function AiPage() {
       </div>
       {state === "loading" && <p className="ai-sales-message" role="status">매출 데이터를 불러오는 중입니다.</p>}
       {state === "error" && <p className="ai-sales-message is-error" role="alert">매출 데이터를 불러오지 못했습니다. 서버 연결을 확인하세요.</p>}
-      {state === "ready" && <>
-        <p className="ai-sales-range">조회 기간 {data.from} ~ {data.to}</p>
-        <div className="ai-sales-metrics">
-          <div><span>매출</span><strong>{formatCurrency(totalSales)}</strong></div>
-          <div><span>주문 건수</span><strong>{orderCount.toLocaleString("ko-KR")}건</strong></div>
-          <div><span>평균 주문 금액</span><strong>{formatCurrency(orderCount ? totalSales / orderCount : 0)}</strong></div>
-        </div>
-      </>}
+      {state === "ready" && <p className="ai-sales-range">분석 날짜 {data.to} · {storeId === "all" ? "전체 매장" : selected?.name}</p>}
+      {busy && <p className="ai-sales-message" role="status">오늘 매출 자료를 바탕으로 AI가 분석하고 있습니다.</p>}
+      {state === "ready" && orderCount === 0 && <p className="ai-sales-message">오늘 확인되는 주문 매출이 없어 분석할 자료가 없습니다.</p>}
+      {error && <p className="ai-sales-message is-error" role="alert">{error}</p>}
+      {analysis && <div className="ai-sales-answer ai-sales-today-answer" aria-live="polite"><div><strong>오늘의 AI 매출 분석</strong><small>{analysis.time} · {analysis.model}</small></div><p>{analysis.answer}</p></div>}
     </section>
     <section className="panel ai-sales-panel">
-      <div className="panel-head"><div><h2>Groq AI 분석</h2><p>현재 표시된 매출 수치와 일별·시간대별 흐름을 바탕으로 답합니다.</p></div></div>
+      <div className="panel-head"><div><h2>추가 질문 또는 다시 분석</h2><p>현재 선택한 매장의 오늘 데이터로 다시 분석합니다.</p></div><span className="support-ai-badge">Groq AI</span></div>
       <form className="ai-sales-form" onSubmit={generateAnalysis}>
         <label htmlFor="ai-sales-question">추가로 궁금한 점 <span>(선택)</span></label>
-        <textarea id="ai-sales-question" value={question} onChange={event => setQuestion(event.target.value)} maxLength={500} placeholder="예: 이번 주 매출 변화와 개선 방안을 알려줘" />
-        <button type="submit" className="primary-action" disabled={busy || state !== "ready" || orderCount === 0}>{busy ? "분석하는 중..." : "AI 분석 생성"}</button>
+        <textarea id="ai-sales-question" value={question} onChange={event => setQuestion(event.target.value)} maxLength={500} placeholder="예: 오늘 매출이 가장 많이 발생한 시간대와 운영 제안을 알려줘" />
+        <button type="submit" className="primary-action" disabled={busy || state !== "ready" || orderCount === 0}>{busy ? "분석하는 중..." : "오늘 매출 다시 분석"}</button>
       </form>
-      {state === "ready" && orderCount === 0 && <p className="ai-sales-message">선택한 기간에 분석할 주문 데이터가 없습니다.</p>}
-      {error && <p className="ai-sales-message is-error" role="alert">{error}</p>}
-      {analysis && <div className="ai-sales-answer" aria-live="polite"><div><strong>분석 결과</strong><small>{analysis.time} · {analysis.model}</small></div><p>{analysis.answer}</p></div>}
     </section>
   </>;
 }
