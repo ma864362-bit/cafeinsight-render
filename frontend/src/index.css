@@ -457,10 +457,15 @@ main {
   overflow: visible;
 }
 .chart.bar-chart {
-  height: 280px;
+  height: 300px;
   margin-top: 28px;
   padding: 0;
-  overflow: visible;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.chart-canvas {
+  width: 100%;
+  height: 280px;
 }
 .grid-line {
   stroke: #edf0f5;

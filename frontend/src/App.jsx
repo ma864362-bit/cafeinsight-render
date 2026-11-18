@@ -36,10 +36,11 @@ function CoffeeLogo({ className = "coffee-logo" }) {
 
 const storeChartScales = {
   all: { max: 450, color: "#426b5b", fill: "#dcebe3" },
-  "독립문역 1호점": { max: 200, color: "#3974b9", fill: "#dce9f7" },
-  "망원시장점": { max: 200, color: "#c67536", fill: "#f8e6d5" },
-  "강남역점": { max: 200, color: "#7b61a8", fill: "#e9e0f4" },
+  "독립문역 1호점": { color: "#3974b9", fill: "#dce9f7" },
+  "망원시장점": { color: "#c67536", fill: "#f8e6d5" },
+  "강남역점": { color: "#7b61a8", fill: "#e9e0f4" },
 };
+const individualChartMinimumMax = 200;
 
 function PageTitle({ label, title, description, children }) {
   return <div className="title-row"><div><p className="eyebrow">{label}</p><h1>{title}</h1>{description && <p>{description}</p>}</div>{children}</div>;
@@ -116,11 +117,14 @@ function RevenueChart({ selectedStore, setSelectedStore, period, setPeriod, data
   }).formatToParts(new Date()).map(part => [part.type, part.value]));
   const currentSeconds = Number(nowParts.hour) * 3600 + Number(nowParts.minute) * 60 + Number(nowParts.second);
   const liveBuckets = new Map();
+  const liveStoreTotals = new Map();
   (data?.liveTrend ?? []).forEach(row => {
-    if (selectedStore !== "all" && String(row.storeId) !== selectedStore) return;
     const [hour, minute, second = 0] = row.time.split(":").map(Number);
     const minutes = hour * 60 + minute;
     if (minutes < 7 * 60 || minutes >= 23 * 60 || hour * 3600 + minute * 60 + second > currentSeconds) return;
+    const storeId = String(row.storeId);
+    liveStoreTotals.set(storeId, (liveStoreTotals.get(storeId) ?? 0) + Number(row.sales || 0));
+    if (selectedStore !== "all" && storeId !== selectedStore) return;
     const bucketMinute = Math.floor(minutes / 15) * 15;
     const label = `${String(Math.floor(bucketMinute / 60)).padStart(2, "0")}:${String(bucketMinute % 60).padStart(2, "0")}`;
     liveBuckets.set(label, (liveBuckets.get(label) ?? 0) + Number(row.sales || 0));
@@ -144,11 +148,19 @@ function RevenueChart({ selectedStore, setSelectedStore, period, setPeriod, data
   const chartData = chartRows.map(row => ({ ...row, chartValue: Number(row.sales || 0) / 10000 }));
   const chartValues = chartData.map(row => row.chartValue);
   const chartScale = storeChartScales[selected?.name ?? "all"] ?? storeChartScales.all;
-  const observedMax = Math.max(0, ...chartValues);
+  const individualObservedMax = isLive
+    ? Math.max(0, ...liveStoreTotals.values()) / 10000
+    : Math.max(0, ...availableStores.flatMap(store => (store.daily ?? []).map(row => Number(row.sales || 0) / 10000)));
+  const observedMax = selectedStore === "all" ? Math.max(0, ...chartValues) : individualObservedMax;
+  const minimumMax = selectedStore === "all" ? storeChartScales.all.max : individualChartMinimumMax;
   const max = isLive
     ? Math.max(10, Math.ceil(observedMax * 1.1 / 10) * 10)
-    : observedMax > chartScale.max ? Math.ceil(observedMax / 10) * 10 : chartScale.max;
-  const labelInterval = isLive ? 7 : Math.max(0, Math.ceil(chartData.length / 6) - 1);
+    : Math.max(minimumMax, Math.ceil(observedMax * 1.1 / 10) * 10);
+  const axisTicks = isLive
+    ? chartData.filter(row => row.label.endsWith(":00")).map(row => row.label)
+    : chartData.map(row => row.label);
+  const chartMinWidth = isLive ? 800 : period === "한 달" ? Math.max(900, chartData.length * 46) : 560;
+  const datesByLabel = new Map(periodRows.map(row => [row.label, row.date]));
   const filterStores = [{ id: "all", name: "전체 매장" }, ...availableStores];
   return <section className="panel" style={{ "--chart-color": chartScale.color, "--chart-fill": chartScale.fill }}>
     <div className="panel-head"><div><h2>매출 추이 {isLive && <span className="live-chart-badge"><i />실시간</span>}</h2></div><PeriodSelector period={period} setPeriod={setPeriod} /></div>
@@ -159,19 +171,27 @@ function RevenueChart({ selectedStore, setSelectedStore, period, setPeriod, data
     {state === "error" && <p className="chart-message">매출 정보를 불러오지 못했습니다. Spring Boot와 MySQL 연결을 확인하세요.</p>}
     {state === "ready" && !chartData.some(row => Number(row.sales) > 0) && <p className="chart-message">{isLive ? "오늘 저장된 주문이 없습니다. 첫 주문을 기다리는 중입니다." : "선택한 기간에 저장된 매출이 없습니다."}</p>}
     {state === "ready" && chartData.some(row => Number(row.sales) > 0) && <div className="chart bar-chart" role="img" aria-label={`${selected?.name ?? "전체 매장"} ${period} 누적 매출 막대그래프`}>
+      <div className="chart-canvas" style={{ minWidth: chartMinWidth }}>
       <ResponsiveContainer width="100%" height="100%">
         <BarChart data={chartData} margin={{ top: 16, right: 12, left: 0, bottom: 2 }}>
           <CartesianGrid vertical={false} stroke="#edf0f5" />
-          <XAxis dataKey="label" interval={labelInterval} tick={{ fill: "#8b93a1", fontSize: 10 }} tickLine={false} axisLine={{ stroke: "#e5e9ee" }} minTickGap={12} />
-          <YAxis domain={[0, max]} tickFormatter={value => `${Number(value).toFixed(isLive ? 1 : 0)}만`} tick={{ fill: "#8b93a1", fontSize: 10 }} tickLine={false} axisLine={false} width={48} />
+          <XAxis dataKey="label" ticks={axisTicks} interval={0} tick={{ fill: "#8b93a1", fontSize: 10 }} tickLine={false} axisLine={{ stroke: "#e5e9ee" }} minTickGap={0} />
+          <YAxis domain={[0, max]} allowDataOverflow tickFormatter={value => `${Number(value).toFixed(isLive ? 1 : 0)}만`} tick={{ fill: "#8b93a1", fontSize: 10 }} tickLine={false} axisLine={false} width={48} />
           <Tooltip
-            labelFormatter={label => isLive ? `${label} 구간까지 누적` : label}
+            labelFormatter={label => {
+              if (isLive) return `${label} 구간까지 누적`;
+              if (period !== "7일") return label;
+              const date = datesByLabel.get(label);
+              const weekday = date && new Intl.DateTimeFormat("ko-KR", { timeZone: "UTC", weekday: "long" }).format(new Date(`${date}T00:00:00Z`));
+              return weekday ? `${label} (${weekday})` : label;
+            }}
             formatter={value => [formatCurrency(Number(value) * 10000), isLive ? "누적 매출" : "매출"]}
             contentStyle={{ border: "1px solid #e5e9ee", borderRadius: 10, boxShadow: "0 8px 24px rgba(26, 39, 52, .12)" }}
           />
           <Bar dataKey="chartValue" name={isLive ? "누적 매출" : "매출"} fill="var(--chart-color, #426b5b)" radius={[4, 4, 0, 0]} maxBarSize={isLive ? 14 : 38} isAnimationActive animationDuration={300} />
         </BarChart>
       </ResponsiveContainer>
+      </div>
     </div>}
   </section>;
 }
