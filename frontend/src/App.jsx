@@ -875,12 +875,17 @@ export default function App() {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [notificationError, setNotificationError] = useState("");
+  const [newAlert, setNewAlert] = useState(null);
   useEffect(() => {
     if (!isLoggedIn) return;
     let active = true;
     let pending = false;
+    let refreshAfterPending = false;
+    let timer;
+    let hasInitialSnapshot = false;
+    let knownIds = new Set();
     const load = async () => {
-      if (pending) return;
+      if (pending) { refreshAfterPending = true; return; }
       pending = true;
       try {
         await ensureDemoVisitDate();
@@ -888,18 +893,52 @@ export default function App() {
         if (!response.ok) throw new Error("알림 요청 실패");
         const payload = await response.json();
         if (active) {
-          setNotifications(Array.isArray(payload.notifications) ? payload.notifications : []);
+          const items = Array.isArray(payload.notifications) ? payload.notifications : [];
+          if (hasInitialSnapshot) {
+            const newUnread = items.filter(item => !item.read && !knownIds.has(String(item.id)));
+            if (newUnread.length) setNewAlert({
+              title: newUnread.length === 1 ? newUnread[0].title : `새 매출 알림 ${newUnread.length}건`,
+              detail: newUnread.length === 1 ? newUnread[0].detail : "알림 페이지에서 확인하세요.",
+            });
+          }
+          knownIds = new Set(items.map(item => String(item.id)));
+          hasInitialSnapshot = true;
+          setNotifications(items);
           setUnreadCount(Number(payload.unreadCount || 0));
           setNotificationError("");
         }
       } catch {
         if (active) setNotificationError("알림을 불러오지 못했습니다. Spring Boot와 데이터베이스를 확인하세요.");
-      } finally { pending = false; }
+      } finally {
+        pending = false;
+        if (active && refreshAfterPending) {
+          refreshAfterPending = false;
+          void load();
+        }
+      }
     };
-    load();
-    const timer = window.setInterval(load, 30000);
-    return () => { active = false; window.clearInterval(timer); };
+    const scheduleNext = () => {
+      const now = Date.now();
+      const nextHalfMinute = (Math.floor(now / 30000) + 1) * 30000;
+      timer = window.setTimeout(() => { void load(); scheduleNext(); }, nextHalfMinute - now + 500);
+    };
+    const onReturn = () => { if (!document.hidden) void load(); };
+    void load();
+    scheduleNext();
+    window.addEventListener("focus", onReturn);
+    document.addEventListener("visibilitychange", onReturn);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      window.removeEventListener("focus", onReturn);
+      document.removeEventListener("visibilitychange", onReturn);
+    };
   }, [isLoggedIn]);
+  useEffect(() => {
+    if (!newAlert) return;
+    const timer = window.setTimeout(() => setNewAlert(null), 8000);
+    return () => window.clearTimeout(timer);
+  }, [newAlert]);
   const updateRead = async (url, method) => {
     try {
       const response = await fetch(`${API_BASE}${url}`, { method });
@@ -915,6 +954,9 @@ export default function App() {
   const activeLabel = menuItems.find(([id]) => id === activePage)?.[1] || "대시보드";
   if (!isLoggedIn) return <LoginPage onLogin={logInDemoSession} />;
   return <div className="app-shell">
+    {newAlert && <button type="button" className="notification-toast" role="status" aria-live="polite" onClick={() => { setNewAlert(null); setActivePage("notifications"); }}>
+      <strong>{newAlert.title}</strong><span>{newAlert.detail}</span><small>알림 보기 →</small>
+    </button>}
     <aside className="sidebar">
       <div className="brand"><CoffeeLogo /><span>Cafe Insight</span></div>
       <div className="nav-caption">WORKSPACE</div>
