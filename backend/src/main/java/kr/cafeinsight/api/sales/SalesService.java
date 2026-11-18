@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.Date;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -17,6 +18,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class SalesService {
+    private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
     private final JdbcTemplate jdbc;
 
     public SalesService(JdbcTemplate jdbc) {
@@ -29,8 +31,12 @@ public class SalesService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "조회 기간은 1일부터 366일까지 선택할 수 있습니다.");
         }
 
-        LocalDate previousTo = from.minusDays(1);
-        LocalDate previousFrom = previousTo.minusDays(dayCount - 1);
+        // 오늘은 아직 매출이 쌓이는 중이므로 변화율에서는 오늘과 직전 기간의 대응 날짜를 제외합니다.
+        boolean includesToday = to.equals(LocalDate.now(SEOUL));
+        long comparisonDays = dayCount - (includesToday ? 1 : 0);
+        LocalDate comparisonTo = includesToday ? to.minusDays(1) : to;
+        LocalDate previousFrom = from.minusDays(dayCount);
+        LocalDate previousTo = previousFrom.plusDays(comparisonDays - 1);
         List<Map<String, Object>> storeRows = jdbc.queryForList("""
                 SELECT s.store_id, s.store_name, s.store_address,
                        area_code.code_name AS area_type,
@@ -102,18 +108,10 @@ public class SalesService {
             hourlyByStore.computeIfAbsent(storeId, ignored -> new ArrayList<>()).add(item);
         }
 
-        Map<Long, BigDecimal> previousTotals = new LinkedHashMap<>();
-        List<Map<String, Object>> previousRows = jdbc.queryForList("""
-                SELECT sa.store_id, COALESCE(SUM(sa.total_sales), 0) AS total_sales
-                FROM SALES sa
-                JOIN STORES s ON s.store_id = sa.store_id
-                WHERE s.status <> 'DELETED' AND sa.sale_date BETWEEN ? AND ?
-                GROUP BY sa.store_id
-                """, Date.valueOf(previousFrom), Date.valueOf(previousTo));
-        for (Map<String, Object> row : previousRows) {
-            long storeId = ((Number) row.get("store_id")).longValue();
-            previousTotals.put(storeId, asDecimal(row.get("total_sales")));
-        }
+        Map<Long, ComparisonTotals> currentComparable = comparisonDays > 0
+                ? loadComparisonTotals(from, comparisonTo) : Map.of();
+        Map<Long, ComparisonTotals> previousComparable = comparisonDays > 0
+                ? loadComparisonTotals(previousFrom, previousTo) : Map.of();
 
         Map<LocalDate, DailyTotals> allDaily = new LinkedHashMap<>();
         for (LocalDate date = from; !date.isAfter(to); date = date.plusDays(1)) {
@@ -130,7 +128,21 @@ public class SalesService {
                 storeDaily.add(dailyRow(date, daily));
             }
 
-            BigDecimal previous = previousTotals.getOrDefault(store.id(), BigDecimal.ZERO);
+            ComparisonTotals current = currentComparable.getOrDefault(
+                    store.id(), new ComparisonTotals(BigDecimal.ZERO, 0));
+            ComparisonTotals previous = previousComparable.getOrDefault(
+                    store.id(), new ComparisonTotals(BigDecimal.ZERO, 0));
+            String changeRateReason = null;
+            BigDecimal changeRate = null;
+            if (comparisonDays == 0) {
+                changeRateReason = "IN_PROGRESS";
+            } else if (current.recordedDays() < comparisonDays || previous.recordedDays() < comparisonDays) {
+                changeRateReason = "INSUFFICIENT_HISTORY";
+            } else if (previous.sales().signum() == 0) {
+                changeRateReason = "NO_PREVIOUS_SALES";
+            } else {
+                changeRate = percentChange(current.sales(), previous.sales());
+            }
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("id", String.valueOf(store.id()));
             item.put("name", store.name());
@@ -139,7 +151,8 @@ public class SalesService {
             item.put("totalSales", store.totalSales());
             item.put("orderCount", store.orderCount());
             item.put("averageDailySales", store.totalSales().divide(BigDecimal.valueOf(dayCount), 2, RoundingMode.HALF_UP));
-            item.put("changeRate", percentChange(store.totalSales(), previous));
+            item.put("changeRate", changeRate);
+            item.put("changeRateReason", changeRateReason);
             item.put("daily", storeDaily);
             item.put("hourly", hourlyByStore.getOrDefault(store.id(), List.of()));
             stores.add(item);
@@ -233,6 +246,24 @@ public class SalesService {
         }, year);
     }
 
+    private Map<Long, ComparisonTotals> loadComparisonTotals(LocalDate from, LocalDate to) {
+        Map<Long, ComparisonTotals> totals = new LinkedHashMap<>();
+        List<Map<String, Object>> rows = jdbc.queryForList("""
+                SELECT sa.store_id, COALESCE(SUM(sa.total_sales), 0) AS total_sales,
+                       COUNT(DISTINCT sa.sale_date) AS recorded_days
+                FROM SALES sa
+                JOIN STORES s ON s.store_id = sa.store_id
+                WHERE s.status <> 'DELETED' AND sa.sale_date BETWEEN ? AND ?
+                GROUP BY sa.store_id
+                """, Date.valueOf(from), Date.valueOf(to));
+        for (Map<String, Object> row : rows) {
+            long storeId = ((Number) row.get("store_id")).longValue();
+            totals.put(storeId, new ComparisonTotals(
+                    asDecimal(row.get("total_sales")), ((Number) row.get("recorded_days")).longValue()));
+        }
+        return totals;
+    }
+
     private static void add(Map<LocalDate, DailyTotals> totals, LocalDate date, DailyTotals value) {
         DailyTotals current = totals.get(date);
         totals.put(date, new DailyTotals(current.sales().add(value.sales()), current.orders() + value.orders()));
@@ -260,5 +291,6 @@ public class SalesService {
 
     private record StoreTotals(long id, String name, String region, String areaType,
                                BigDecimal totalSales, long orderCount) {}
+    private record ComparisonTotals(BigDecimal sales, long recordedDays) {}
     private record DailyTotals(BigDecimal sales, long orders) {}
 }

@@ -911,6 +911,7 @@ main {
   display: flex;
   flex-direction: column;
 }
+.compare-note { margin: 14px 12px 0; color: #7b897e; font-size: 11px; line-height: 1.6; }
 .compare-row small {
   color: var(--muted);
   margin-top: 3px;

@@ -14,6 +14,15 @@ const menuItems = [
 
 const formatCurrency = (value) => `₩ ${Math.round(value).toLocaleString("ko-KR")}`;
 const won = formatCurrency;
+function formatStoreChange(store) {
+  if (store.changeRate != null) {
+    return `${Number(store.changeRate) > 0 ? "+" : ""}${store.changeRate}%`;
+  }
+  if (store.changeRateReason === "IN_PROGRESS") return "오늘 진행 중";
+  if (store.changeRateReason === "INSUFFICIENT_HISTORY") return "비교 기간 자료 부족";
+  if (store.changeRateReason === "NO_PREVIOUS_SALES") return "이전 매출 0원";
+  return "비교 데이터 없음";
+}
 const DEMO_SESSION_KEY = "cafe-insight-demo-session";
 const DEMO_ACCOUNT_KEY = "cafe-insight-demo-account";
 const DEMO_PAGE_KEY = "cafe-insight-demo-page";
@@ -212,7 +221,7 @@ function Dashboard({ period, setPeriod, selectedStore, setSelectedStore }) {
       <RevenueChart selectedStore={selectedStore} setSelectedStore={setSelectedStore} period={period} setPeriod={setPeriod} data={data} state={state} />
       <section className="panel store-panel"><div className="panel-head"><div><h2>매장별 매출 요약</h2></div></div><div className="store-list">
         {state === "error" && <p className="chart-message">매출 정보를 불러오지 못했습니다.</p>}
-        {state === "ready" && storeRows.map((store, i) => <div className="store-row" key={store.id}><span className={`rank ${i === 0 ? "top" : ""}`}>{i + 1}</span><span className="store-name"><strong>{store.name}</strong><small>{store.region}</small></span><span className="store-bar"><i style={{ width: `${Number(store.totalSales) / maxStoreSales * 100}%` }} /></span><strong className="store-sales">{won(store.totalSales)}</strong><span className={`store-change ${Number(store.changeRate) >= 0 ? "positive" : "negative"}`}>{store.changeRate == null ? "비교 데이터 없음" : `${Number(store.changeRate) > 0 ? "+" : ""}${store.changeRate}%`}</span></div>)}
+        {state === "ready" && storeRows.map((store, i) => <div className="store-row" key={store.id}><span className={`rank ${i === 0 ? "top" : ""}`}>{i + 1}</span><span className="store-name"><strong>{store.name}</strong><small>{store.region}</small></span><span className="store-bar"><i style={{ width: `${Number(store.totalSales) / maxStoreSales * 100}%` }} /></span><strong className="store-sales">{won(store.totalSales)}</strong><span className={`store-change ${store.changeRate == null ? "" : Number(store.changeRate) >= 0 ? "positive" : "negative"}`} title="오늘을 제외한 완료된 날짜와 직전 같은 길이 기간을 비교합니다.">{formatStoreChange(store)}</span></div>)}
         {state === "ready" && storeRows.length === 0 && <p className="chart-message">등록된 매장이 없습니다.</p>}
       </div></section>
     </div>
@@ -281,7 +290,8 @@ function SalesPage({ period, setPeriod, selectedStore, setSelectedStore }) {
     <LiveOrdersPanel />
     <section className="panel compare-panel"><div className="panel-head"><div><h2>매장별 매출 비교</h2></div></div>
       <div className="compare-head"><span>매장</span><span>매출 합계</span><span>평균(일)</span><span>위치</span><span>변화율</span></div>
-      {state === "ready" && data.stores.map(store => <div className="compare-row" key={store.id}><span><strong>{store.name}</strong><small>매장 코드: ST-{String(store.id).padStart(3, "0")}</small></span><strong>{won(store.totalSales)}</strong><span>{won(store.averageDailySales)}</span><span>{store.region || "위치 미등록"}</span><em className={Number(store.changeRate) < 0 ? "negative" : ""}>{store.changeRate == null ? "비교 데이터 없음" : `${Number(store.changeRate) > 0 ? "+" : ""}${store.changeRate}%`}</em></div>)}
+      {state === "ready" && data.stores.map(store => <div className="compare-row" key={store.id}><span><strong>{store.name}</strong><small>매장 코드: ST-{String(store.id).padStart(3, "0")}</small></span><strong>{won(store.totalSales)}</strong><span>{won(store.averageDailySales)}</span><span>{store.region || "위치 미등록"}</span><em className={store.changeRate != null && Number(store.changeRate) < 0 ? "negative" : ""}>{formatStoreChange(store)}</em></div>)}
+      {state === "ready" && <p className="compare-note">{period === "하루" ? "오늘은 매출이 진행 중이어서 변화율을 표시하지 않습니다." : "변화율은 오늘을 제외한 완료된 날짜와 직전 같은 길이 기간을 비교합니다. 이전 기간 기록이 부족하면 표시하지 않습니다."}</p>}
       {state === "loading" && <p className="chart-message">데이터베이스에서 매출을 불러오는 중입니다.</p>}
       {state === "error" && <p className="chart-message">매출 정보를 불러오지 못했습니다. Spring Boot와 MySQL을 확인하세요.</p>}
       {state === "ready" && data.stores.length === 0 && <p className="chart-message">등록된 매장이 없습니다.</p>}
