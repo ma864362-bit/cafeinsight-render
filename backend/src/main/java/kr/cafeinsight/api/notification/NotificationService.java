@@ -29,11 +29,12 @@ public class NotificationService {
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
     private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm");
     private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+    private static final DateTimeFormatter DB_DATE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private final JdbcTemplate jdbc;
     private final DemoOrderScheduler demoOrders;
-    private LocalDate lastCheckedDate;
-    private int lastCheckedEndHour;
+    private LocalDate lastAlignedDate;
+    private int lastAlignedHour = -1;
 
     public NotificationService(JdbcTemplate jdbc, DemoOrderScheduler demoOrders) {
         this.jdbc = jdbc;
@@ -79,34 +80,38 @@ public class NotificationService {
         LocalDateTime now = LocalDateTime.now(SEOUL);
         LocalDate today = now.toLocalDate();
         int finalHour = Math.min(now.getHour(), 23);
-        if (finalHour < 9 || (today.equals(lastCheckedDate) && finalHour <= lastCheckedEndHour)) return;
+        if (finalHour < 9) return;
 
-        demoOrders.alignToVisitDate();
-        int firstHour = today.equals(lastCheckedDate) ? Math.max(9, lastCheckedEndHour + 1) : 9;
-        for (int endHour = firstHour; endHour <= finalHour; endHour++) {
+        if (!today.equals(lastAlignedDate) || finalHour != lastAlignedHour) {
+            demoOrders.alignToVisitDate();
+            lastAlignedDate = today;
+            lastAlignedHour = finalHour;
+        }
+        // 빈 구간은 주문이 뒤늦게 저장될 수 있으므로 다음 조회에서도 다시 확인합니다.
+        // 알림 표의 고유 키가 이미 생성한 알림의 중복 저장을 막습니다.
+        for (int endHour = 9; endHour <= finalHour; endHour++) {
             createForHour(today.atTime(endHour - 1, 0), today.atTime(endHour, 0));
         }
-        lastCheckedDate = today;
-        lastCheckedEndHour = finalHour;
     }
 
     private void createForHour(LocalDateTime start, LocalDateTime end) {
-        LocalDateTime previousStart = start.minusHours(1);
+        int previousHour = start.getHour() - 1;
+        int currentHour = start.getHour();
         List<Map<String, Object>> stores = jdbc.queryForList("""
                 SELECT s.store_id, s.store_name,
-                       COALESCE(SUM(CASE WHEN o.ordered_at >= ? AND o.ordered_at < ?
+                       COALESCE(SUM(CASE WHEN HOUR(o.ordered_at) = ?
                            THEN o.total_amount ELSE 0 END), 0) AS previous_sales,
-                       COALESCE(SUM(CASE WHEN o.ordered_at >= ? AND o.ordered_at < ?
+                       COALESCE(SUM(CASE WHEN HOUR(o.ordered_at) = ?
                            THEN o.total_amount ELSE 0 END), 0) AS current_sales
                 FROM STORES s
                 LEFT JOIN SALES_ORDERS o ON o.store_id = s.store_id
-                    AND o.ordered_at >= ? AND o.ordered_at < ?
+                    AND DATE(o.ordered_at) = ?
+                    AND HOUR(o.ordered_at) IN (?, ?)
                 WHERE s.status <> 'DELETED'
                 GROUP BY s.store_id, s.store_name
                 ORDER BY s.store_id
-                """, Timestamp.valueOf(previousStart), Timestamp.valueOf(start),
-                Timestamp.valueOf(start), Timestamp.valueOf(end),
-                Timestamp.valueOf(previousStart), Timestamp.valueOf(end));
+                """, previousHour, currentHour, start.toLocalDate().toString(),
+                previousHour, currentHour);
 
         for (Map<String, Object> store : stores) {
             BigDecimal previous = (BigDecimal) store.get("previous_sales");
@@ -121,7 +126,7 @@ public class NotificationService {
                          current_sales, change_percent, direction)
                     VALUES (?, ?, ?, ?, ?, ?, ?)
                     ON DUPLICATE KEY UPDATE notification_id = notification_id
-                    """, store.get("store_id"), Timestamp.valueOf(start), Timestamp.valueOf(end),
+                    """, store.get("store_id"), start.format(DB_DATE_TIME), end.format(DB_DATE_TIME),
                     previous, current, percent, percent.signum() > 0 ? "INCREASE" : "DECREASE");
         }
     }
