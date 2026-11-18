@@ -210,10 +210,12 @@ public class IntegrationService {
     }
 
     public Map<String, Object> askGroq(String question) {
-        if (groqKey.isBlank()) return failure("Groq", "백엔드 .env에 GROQ_API_KEY를 입력하고 다시 실행하세요.");
         if (question == null || question.isBlank() || question.length() > 500) {
             return failure("Groq", "질문을 1~500자로 입력하세요.");
         }
+        Map<String, Object> siteHelp = answerStoreManagementQuestion(question);
+        if (siteHelp != null) return siteHelp;
+        if (groqKey.isBlank()) return failure("Groq", "백엔드 .env에 GROQ_API_KEY를 입력하고 다시 실행하세요.");
         LocalDate to = LocalDate.now(SEOUL);
         LocalDate from = to.minusDays(6);
         Map<String, Object> summary;
@@ -230,6 +232,8 @@ public class IntegrationService {
             for (Object store : storeList) {
                 if (store instanceof Map<?, ?> row) {
                     context.append("\n매장: ").append(row.get("name"))
+                            .append(", 위치: ").append(row.get("region"))
+                            .append(", 상권 유형: ").append(row.get("areaType"))
                             .append(", 매출: ").append(row.get("totalSales"))
                             .append("원, 주문: ").append(row.get("orderCount"))
                             .append("건, 이전 기간 대비 변화율: ").append(row.get("changeRate"))
@@ -238,22 +242,57 @@ public class IntegrationService {
                 }
             }
         }
-        String systemPrompt = "당신은 Cafe Insight 매출 관리 사이트의 친절한 한국어 도움말 도우미입니다. "
-                + "사용자는 사이트 사용법이나 매출에 관해 질문합니다. 질문에 먼저 직접 답하고, 쉬운 표현으로 2~5문장 이내로 설명하세요. "
-                + "사이트 사용법은 아래 [사이트 안내]를 기준으로 설명하고 API, 서버 코드, 시연 데이터 같은 내부 구현 이야기는 사용자가 묻지 않는 한 꺼내지 마세요. "
-                + "매출 질문에는 아래 제공된 수치와 기간만 사용하세요. 변화율은 오늘을 제외한 완료된 날짜끼리 비교합니다. "
-                + "자료에 없는 값이나 원인은 만들어내지 말고, 확인할 수 없다고 분명히 말하세요. 필요하면 사용자가 어느 매장 또는 기간을 말하는지 짧게 물어보세요. "
-                + "장황한 서론, 반복되는 결론, 마크다운 표는 쓰지 마세요.";
-        String userPrompt = "[사이트 안내]\n"
-                + "- 대시보드: 전체 매출과 매장별 요약을 확인합니다.\n"
-                + "- 매출 분석·비교: 하루, 7일, 한 달을 선택하고 매장별 그래프를 볼 수 있습니다. 하루는 오늘의 주문을 시간대별 누적으로 표시하고, 7일과 한 달은 날짜별 매출을 표시합니다.\n"
-                + "- 하루는 한국 시간 기준 오늘, 7일은 오늘 포함 7일, 한 달은 오늘 포함 30일입니다.\n"
-                + "- 그래프 위 매장 선택에서 특정 지점 또는 전체 매장을 선택할 수 있습니다.\n"
-                + "- 매출 자료는 약 30초 간격으로 다시 조회됩니다.\n"
-                + "- AI 매출 분석은 매장별 최근 7일 매출을 분석합니다.\n"
-                + "- 문의하기에서는 자주 묻는 질문을 확인하거나 이 질문 칸으로 추가 질문을 보낼 수 있습니다.\n\n"
+        String systemPrompt = "당신은 Cafe Insight 매장 관리 사이트의 한국어 사용 안내 및 매출 도우미입니다. "
+                + "사용자가 기능을 물으면 해당 메뉴와 버튼, 필요한 입력, 결과를 쉬운 순서로 설명하세요. 먼저 질문에 직접 답하고 2~6문장 또는 짧은 단계로 쓰세요. "
+                + "내부 API, 코드, 모델 설정, 서버 구현은 사용자가 묻지 않는 한 설명하지 마세요. "
+                + "이 도우미는 화면을 직접 조작하거나 매장을 등록·삭제하거나 알림 상태를 변경할 수 없습니다. 그런 요청에는 수행했다고 말하지 말고 해당 화면에서 사용자가 할 일을 안내하세요. "
+                + "매출 수치는 아래 최근 7일 자료에 있는 값만 사용하고 기간을 함께 말하세요. 오늘은 진행 중이므로 변화율 비교에서 제외합니다. "
+                + "자료에 없는 사실이나 원인을 만들지 말고 확인할 수 없다고 알려주세요. 외부요인 분석은 주변 환경을 바탕으로 한 가설이며 실시간 유동인구·경쟁 매장·날씨 측정값이 아닙니다. "
+                + "메시지 답글은 상대방에게 전송되지 않고 화면에만 표시됩니다. 마크다운 표, 장황한 서론, 반복 설명은 피하세요.";
+        String userPrompt = "[Cafe Insight 기능 안내]\n"
+                + "1. 로그인: 이메일과 비밀번호를 입력해 로그인하고, 왼쪽 아래 프로필 또는 상단에서 로그아웃합니다. 로그인한 탭에서 새로고침하면 현재 페이지로 돌아옵니다. 현재 로그인 화면은 이메일 형식과 비밀번호 입력 여부만 확인하며 실제 계정 인증·회원가입은 제공하지 않습니다.\n"
+                + "2. 통합 대시보드: 전체 매출, 주문 수, 평균 주문 금액, 관리 매장 수, 매장별 매출 요약을 봅니다. 지도에서 매장 위치를 확인하고 최근 알림을 열 수 있습니다.\n"
+                + "3. 매장 관리: ‘매장 추가’를 누르고 매장명, 주소·위치, 관리자 이름, 영업 시간을 입력한 뒤 ‘매장 등록’을 누릅니다. 매장 코드는 자동 생성됩니다. 삭제하려면 ‘매장 삭제’에서 지점을 선택하고 ‘선택한 매장 삭제’를 누릅니다. 기본 매장 세 곳은 삭제할 수 없습니다. 추가 매장은 목록에서 숨겨지고 과거 매출 기록은 보존됩니다. 매장 목록, 상세 정보, 지도도 이 메뉴에서 확인합니다.\n"
+                + "4. 매출 분석·비교: 하루·7일·한 달을 선택하고 전체 또는 특정 매장을 고릅니다. 하루는 한국 시간 오늘의 15분 누적 막대이며 미래 시간은 숨깁니다. 7일은 오늘 포함 7일, 한 달은 오늘 포함 30일의 날짜별 막대입니다. 자료는 약 30초마다 다시 조회됩니다. 아래에서 매장별 매출 비교, 최근 주문, 오늘 전체 매출도 확인합니다. 변화율은 오늘을 뺀 완료 날짜와 직전 같은 길이의 완료 기간을 비교합니다. 이전 자료가 부족하면 변화율이 나오지 않습니다.\n"
+                + "5. 외부요인 분석: 지점 주변 장소와 방문 목적을 바탕으로 운영 아이디어를 보여줍니다. 참고용 가설이며 실시간 유동인구, 경쟁 매장, 날씨를 측정한 결과는 아닙니다.\n"
+                + "6. AI 매출 분석: 전체 또는 특정 매장을 고르고 최근 7일 매출, 주문 수, 평균 주문 금액을 확인합니다. 추가 질문을 입력하고 ‘AI 분석 생성’을 누르면 해당 매장의 일별·시간대별 매출 분석을 받습니다.\n"
+                + "7. 메시지: 항목을 선택해 받은 내용을 읽습니다. 답글은 상대방에게 전송되지 않고 화면에만 표시됩니다.\n"
+                + "8. 알림: 09시부터 23시까지 매 정각, 매장별 직전 두 시간의 주문 매출을 비교합니다. 두 시간 모두 매출이 있고 금액이 다를 때 알림을 만듭니다. 빨간 숫자는 읽지 않은 알림 수입니다. 알림을 누르면 읽음 처리되고, ‘모두 읽음 처리’로 한꺼번에 처리할 수 있습니다. 서버가 잠들어 놓친 구간은 다시 깨어나 알림을 조회할 때 보충합니다.\n"
+                + "9. 문의하기: 자주 묻는 질문을 펼쳐 읽거나 아래 질문 칸에 질문을 입력하고 ‘질문하기’를 누릅니다.\n"
+                + "10. 지도: 대시보드와 매장 관리에서 매장 위치를 확인합니다. 카카오 지도 표시에는 JavaScript 키와 허용 도메인 설정이 필요합니다.\n"
+                + "사용자가 매장 추가·삭제, 알림 읽음 처리 등 직접 실행을 요청하면 AI가 처리했다고 말하지 말고 메뉴 경로를 안내하세요.\n\n"
                 + "[최근 7일 매출 자료]\n" + context + "\n\n[사용자 질문]\n" + question.trim();
         return callGroq(systemPrompt, userPrompt);
+    }
+
+    private Map<String, Object> answerStoreManagementQuestion(String question) {
+        String normalized = question.toLowerCase(java.util.Locale.ROOT)
+                .replaceAll("\\s+", "")
+                .replaceAll("[?!.,·…~]", "");
+        boolean asksAdd = normalized.contains("매장추가") || normalized.contains("매장을추가")
+                || normalized.contains("매장등록") || normalized.contains("매장을등록")
+                || normalized.contains("지점추가") || normalized.contains("지점을추가")
+                || normalized.contains("지점등록") || normalized.contains("새매장");
+        boolean asksDelete = normalized.contains("매장삭제") || normalized.contains("매장을삭제")
+                || normalized.contains("매장제거") || normalized.contains("지점삭제")
+                || normalized.contains("지점을삭제") || normalized.contains("지점제거")
+                || normalized.contains("삭제할수있") || normalized.contains("삭제방법");
+        if (!asksAdd && !asksDelete) return null;
+
+        StringBuilder answer = new StringBuilder();
+        if (asksAdd) {
+            answer.append("매장을 추가하려면 왼쪽 메뉴에서 ‘매장 관리’를 열고 ‘매장 추가’를 누르세요. ")
+                    .append("매장명, 주소·위치, 관리자 이름, 영업 시간을 입력한 뒤 ‘매장 등록’을 누르면 됩니다. ")
+                    .append("매장 코드는 자동으로 만들어집니다.");
+        }
+        if (asksDelete) {
+            if (answer.length() > 0) answer.append("\n\n");
+            answer.append("매장을 삭제하려면 ‘매장 관리’에서 ‘매장 삭제’를 누르고 삭제할 추가 매장을 선택한 다음 ")
+                    .append("‘선택한 매장 삭제’를 누르세요. 처음 등록된 기본 매장 세 곳은 삭제할 수 없습니다. ")
+                    .append("삭제한 추가 매장은 목록에서 숨겨지고 과거 매출 기록은 보존됩니다.");
+        }
+        answer.append("\nAI가 화면에서 직접 등록·삭제를 실행하지는 않으므로 위 순서대로 매장 관리 화면에서 진행해 주세요.");
+        return Map.of("ok", true, "provider", "CafeInsight 안내", "model", "사이트 기능 안내", "answer", answer.toString());
     }
 
     private Map<String, Object> callGroq(String prompt) {
