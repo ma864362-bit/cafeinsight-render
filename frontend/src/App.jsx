@@ -780,24 +780,21 @@ function FactorsPage() {
 }
 
 function AiPage() {
-  const [period, setPeriod] = useState("7일");
   const [storeId, setStoreId] = useState("all");
   const [question, setQuestion] = useState("");
   const [analysis, setAnalysis] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const { data, state } = useSalesData(period);
+  const { data, state } = useSalesData("7일");
   const stores = data?.stores ?? [];
   const selected = stores.find(store => String(store.id) === storeId);
-  const daily = storeId === "all" ? (data?.daily ?? []) : (selected?.daily ?? []);
   const totalSales = Number(storeId === "all" ? data?.totalSales : selected?.totalSales) || 0;
   const orderCount = Number(storeId === "all" ? data?.orderCount : selected?.orderCount) || 0;
-  const days = period === "하루" ? 1 : period === "7일" ? 7 : 30;
-  const currentSelection = `${period}:${storeId}`;
+  const currentSelection = storeId;
   const selectionRef = useRef(currentSelection);
   selectionRef.current = currentSelection;
 
-  useEffect(() => { setAnalysis(null); setError(""); }, [period, storeId]);
+  useEffect(() => { setAnalysis(null); setError(""); }, [storeId]);
 
   async function generateAnalysis(event) {
     event.preventDefault();
@@ -810,7 +807,7 @@ function AiPage() {
       const response = await fetch(`${API_BASE}/api/analyses/ai-sales`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ storeId, days, question: question.trim() }),
+        body: JSON.stringify({ storeId, days: 7, question: question.trim() }),
       });
       const result = await response.json().catch(() => null);
       if (!response.ok || !result?.ok) throw new Error(result?.message || "AI 분석을 받지 못했습니다.");
@@ -825,20 +822,19 @@ function AiPage() {
   }
 
   return <>
-    <PageTitle label="AI INSIGHTS" title="AI 매출 분석" description="저장된 매출을 선택한 매장과 기간에 맞춰 분석합니다." />
+    <PageTitle label="AI INSIGHTS" title="AI 매출 분석" description="선택한 매장의 최근 7일 매출을 분석합니다." />
     <section className="panel ai-sales-panel">
-      <div className="panel-head"><div><h2>분석 대상</h2><p>매장과 기간을 선택한 뒤 분석을 생성하세요.</p></div></div>
+      <div className="panel-head"><div><h2>분석 대상</h2><p>매장을 선택한 뒤 분석을 생성하세요.</p></div></div>
       <div className="ai-sales-toolbar">
         <label>매장 <select value={storeId} onChange={event => setStoreId(event.target.value)} disabled={busy}>
           <option value="all">전체 매장</option>
           {stores.map(store => <option key={store.id} value={store.id}>{store.name}</option>)}
         </select></label>
-        <PeriodSelector period={period} setPeriod={setPeriod} />
       </div>
       {state === "loading" && <p className="ai-sales-message" role="status">매출 데이터를 불러오는 중입니다.</p>}
       {state === "error" && <p className="ai-sales-message is-error" role="alert">매출 데이터를 불러오지 못했습니다. 서버 연결을 확인하세요.</p>}
       {state === "ready" && <>
-        <p className="ai-sales-range">조회 기간 {data.from} ~ {data.to}{period === "하루" ? " · 오늘 매출은 진행 중입니다." : ""}</p>
+        <p className="ai-sales-range">조회 기간 {data.from} ~ {data.to}</p>
         <div className="ai-sales-metrics">
           <div><span>매출</span><strong>{formatCurrency(totalSales)}</strong></div>
           <div><span>주문 건수</span><strong>{orderCount.toLocaleString("ko-KR")}건</strong></div>
@@ -857,10 +853,6 @@ function AiPage() {
       {error && <p className="ai-sales-message is-error" role="alert">{error}</p>}
       {analysis && <div className="ai-sales-answer" aria-live="polite"><div><strong>분석 결과</strong><small>{analysis.time} · {analysis.model}</small></div><p>{analysis.answer}</p></div>}
     </section>
-    {state === "ready" && daily.length > 0 && <section className="panel ai-sales-panel">
-      <div className="panel-head"><div><h2>분석에 사용한 일별 매출</h2><p>{period === "한 달" ? "최근 7일 표시 · AI 분석에는 선택한 한 달 전체를 사용합니다." : "선택한 기간의 일별 매출입니다."}</p></div></div>
-      <div className="ai-sales-daily">{daily.slice(-7).map(row => <div key={row.date}><span>{row.date}</span><strong>{formatCurrency(Number(row.sales) || 0)}</strong><small>{Number(row.orderCount || 0).toLocaleString("ko-KR")}건</small></div>)}</div>
-    </section>}
   </>;
 }
 function MessagesPage(){const [messages,setMessages]=useState(initialMessages);const [selected,setSelected]=useState(1);const [reply,setReply]=useState("");const [sent,setSent]=useState([]);const current=messages.find(m=>m.id===selected);function selectMessage(id){setSelected(id);setMessages(prev=>prev.map(m=>m.id===id?{...m,unread:false}:m));setReply("");}

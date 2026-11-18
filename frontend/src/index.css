@@ -1707,10 +1707,5 @@ main {
 .ai-sales-answer strong { color: #275639; font-size: 15px; }
 .ai-sales-answer small { color: #8b988d; font-size: 11px; }
 .ai-sales-answer p { margin: 14px 0 0; color: #354b3b; font-size: 13px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
-.ai-sales-daily { display: flex; flex-direction: column; }
-.ai-sales-daily > div { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: center; padding: 11px 0; border-bottom: 1px solid #edf1ed; font-size: 12px; }
-.ai-sales-daily > div:last-child { border-bottom: 0; }
-.ai-sales-daily span, .ai-sales-daily small { color: #819084; }
-.ai-sales-daily strong { color: #2f4d38; }
 .ai-sales-toolbar select:focus-visible, .ai-sales-form textarea:focus-visible { outline: 2px solid #5b8d73; outline-offset: 2px; }
-@media (max-width: 700px) { .ai-sales-metrics { grid-template-columns: 1fr; } .ai-sales-toolbar select { min-width: 170px; } .ai-sales-daily > div { grid-template-columns: 1fr auto; } .ai-sales-daily small { grid-column: 2; } }
+@media (max-width: 700px) { .ai-sales-metrics { grid-template-columns: 1fr; } .ai-sales-toolbar select { min-width: 170px; } }
