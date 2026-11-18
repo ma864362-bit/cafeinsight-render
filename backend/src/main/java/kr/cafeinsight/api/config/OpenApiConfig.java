@@ -44,8 +44,9 @@ public class OpenApiConfig {
             addPlanned(openApi, "/api/ai/chat", "post", "AI에게 매출 질문 (예정)", "예정 API입니다. 질문과 선택한 매장 정보를 받아 AI 답변을 반환하도록 설계할 예정입니다.", "AI 질문 (예정)");
             addPlanned(openApi, "/api/messages", "get", "메시지 목록 조회 (예정)", "예정 API입니다. 관리자 메시지 목록과 읽음 상태를 조회하도록 설계할 예정입니다.", "메시지 (예정)");
             addPlanned(openApi, "/api/messages", "post", "메시지 전송 (예정)", "예정 API입니다. 수신자와 메시지 내용을 저장하고 전달하도록 설계할 예정입니다.", "메시지 (예정)");
-            addPlanned(openApi, "/api/notifications", "get", "알림 목록 조회 (예정)", "예정 API입니다. 알림 목록, 미확인 개수 및 읽음 상태를 조회하도록 설계할 예정입니다.", "알림 (예정)");
-            addPlanned(openApi, "/api/notifications/{id}/read", "patch", "알림 읽음 처리 (예정)", "예정 API입니다. 지정한 알림을 읽음 상태로 변경하도록 설계할 예정입니다.", "알림 (예정)");
+            describeExisting(openApi, "/api/notifications", "get", "한 시간 매출 알림 목록", "07:00~23:00 주문 중 완료된 한 시간 구간을 비교하고 놓친 구간을 채워 알림을 반환합니다.", "알림");
+            describeExisting(openApi, "/api/notifications/{id}/read", "patch", "알림 읽음 처리", "지정한 알림의 읽음 시각을 DB에 저장합니다.", "알림");
+            describeExisting(openApi, "/api/notifications/read-all", "post", "모든 알림 읽음 처리", "현재 읽지 않은 알림을 모두 읽음으로 변경합니다.", "알림");
         };
     }
 

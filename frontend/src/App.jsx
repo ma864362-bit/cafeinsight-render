@@ -288,12 +288,6 @@ function SalesPage({ period, setPeriod, selectedStore, setSelectedStore }) {
   </>;
 }
 
-const initialNotifications = [
-  { id: 1, title: "독립문역 1호점 매출 증가", detail: "지난 7일 매출이 전주 대비 8.4% 증가했습니다.", time: "오늘 10:20", type: "매출", read: false },
-  { id: 2, title: "망원시장점 매출 점검", detail: "점심 시간대 매출이 최근 평균보다 낮습니다.", time: "오늘 09:05", type: "분석", read: false },
-  { id: 3, title: "주간 분석 보고서 생성", detail: "3개 매장의 주간 매출 요약을 확인할 수 있습니다.", time: "어제 17:30", type: "시스템", read: false },
-  { id: 4, title: "매장 정보 업데이트", detail: "강남역점의 운영 정보가 업데이트되었습니다.", time: "10월 24일", type: "매장", read: true },
-];
 const initialMessages = [
   { id: 1, name: "독립문역 1호점", subject: "주간 운영 현황 공유", body: "이번 주 시간대별 매출이 지난주보다 증가했습니다. 다음 주에도 인력 배치를 유지할 예정입니다.", time: "오늘 11:15", unread: true },
   { id: 2, name: "망원시장점", subject: "점심 시간대 행사 문의", body: "시장 방문객이 많은 시간대의 매출 향상을 위한 행사를 검토하고 싶습니다.", time: "어제 16:40", unread: true },
@@ -750,8 +744,8 @@ function StoresPage() {
     </>
   );
 }
-function DashboardExtras({ notifications, onRead, goTo }) {
- const recent=notifications.slice(0,3);const unread=notifications.filter(n=>!n.read).length;
+function DashboardExtras({ notifications, unreadCount, onRead, goTo }) {
+ const recent=notifications.slice(0,3);const unread=unreadCount;
  return <div className="detail-grid dashboard-extras"><StoreMap selected={null} onSelect={()=>goTo("stores")}/><section className="panel"><div className="panel-head"><div><h2>최근 알림 {unread>0&&<span className="notice-count-inline">{unread}</span>}</h2><p>새로운 매출 및 매장 소식</p></div><button className="text-action" type="button" onClick={()=>goTo("notifications")}>전체 보기 →</button></div><div className="notification-list">{recent.map(n=><button type="button" className={`notification-item ${n.read?"is-read":""}`} key={n.id} onClick={()=>onRead(n.id)}><span className="notice-dot"/ ><span><strong>{n.title}</strong><small>{n.detail}</small><em>{n.time}</em></span></button>)}</div></section></div>;
 }
 function FactorsPage() {
@@ -797,7 +791,7 @@ function AiPage() {
 function MessagesPage(){const [messages,setMessages]=useState(initialMessages);const [selected,setSelected]=useState(1);const [reply,setReply]=useState("");const [sent,setSent]=useState([]);const current=messages.find(m=>m.id===selected);function selectMessage(id){setSelected(id);setMessages(prev=>prev.map(m=>m.id===id?{...m,unread:false}:m));setReply("");}
  return <><PageTitle label="MESSAGES" title="메시지" description="매장 담당자에게 받은 메시지를 확인합니다."/><div className="message-layout"><section className="panel"><h2>받은 메시지</h2><div className="message-items">{messages.map(m=><button type="button" key={m.id} className={`message-preview ${selected===m.id?"selected":""}`} onClick={()=>selectMessage(m.id)}><span><strong>{m.name}</strong>{m.unread&&<i className="unread-dot"/>}</span><small>{m.subject}</small><em>{m.time}</em></button>)}</div></section><section className="panel message-detail"><span className="status-pill">매장 메시지</span><h2>{current.subject}</h2><p className="muted">{current.name} · {current.time}</p><div className="message-body">{current.body}</div>{sent.filter(x=>x.id===selected).map((x,i)=><div className="sample-reply" key={i}><strong>내 답장 (화면 예시)</strong><p>{x.text}</p></div>)}<form className="ai-question-form" onSubmit={e=>{e.preventDefault();if(reply.trim()){setSent(s=>[...s,{id:selected,text:reply.trim()}]);setReply("");}}}><input aria-label="메시지 답장" value={reply} onChange={e=>setReply(e.target.value)} placeholder="답장 내용을 입력하세요"/><button type="submit">답장</button></form><p className="page-note">답장은 화면에서만 표시되며 서버로 전송되지 않습니다.</p></section></div></>;
 }
-function NotificationsPage({notifications,onRead,onReadAll}){const unread=notifications.filter(n=>!n.read).length;return <><PageTitle label="NOTIFICATIONS" title="알림" description="매출 변동과 매장 관리 알림을 확인합니다."><button type="button" className="outline-action" onClick={onReadAll} disabled={!unread}>모두 읽음 처리</button></PageTitle><section className="panel"><div className="panel-head"><div><h2>전체 알림</h2><p>읽지 않은 알림 {unread}개 · 전체 {notifications.length}개</p></div></div><div className="notification-list">{notifications.map(n=><button type="button" key={n.id} onClick={()=>onRead(n.id)} className={`notification-item ${n.read?"is-read":""}`}><span className="notice-dot"/><span><span className="notification-tag">{n.type}</span><strong>{n.title}</strong><small>{n.detail}</small><em>{n.time} · {n.read?"읽음":"읽지 않음 (클릭하여 읽기)"}</em></span></button>)}</div></section></>}
+function NotificationsPage({notifications,unreadCount,error,onRead,onReadAll}){return <><PageTitle label="NOTIFICATIONS" title="알림" description="07:00~23:00 주문의 한 시간 매출 변동을 확인합니다."><button type="button" className="outline-action" onClick={onReadAll} disabled={!unreadCount}>모두 읽음 처리</button></PageTitle><section className="panel"><div className="panel-head"><div><h2>전체 알림</h2><p>읽지 않은 알림 {unreadCount}개 · 최근 {notifications.length}개</p></div></div>{error&&<p className="live-orders-empty">{error}</p>}{!error&&!notifications.length&&<p className="live-orders-empty">첫 매출 비교는 09:00에 생성됩니다.</p>}<div className="notification-list">{notifications.map(n=><button type="button" key={n.id} onClick={()=>onRead(n.id)} className={`notification-item ${n.read?"is-read":""}`}><span className="notice-dot"/><span><span className="notification-tag">{n.type}</span><strong>{n.title}</strong><small>{n.detail}</small><em>{n.time} · {n.read?"읽음":"읽지 않음 (클릭하여 읽기)"}</em></span></button>)}</div></section></>}
 
 function LoginPage({ onLogin }) {
   const [account, setAccount] = useState("manager@cafeinsight.kr");
@@ -858,10 +852,46 @@ export default function App() {
   }, [activePage, isLoggedIn]);
   const [period, setPeriod] = useState("7일");
   const [selectedStore, setSelectedStore] = useState("all");
-  const [notifications, setNotifications] = useState(initialNotifications);
-  const unreadCount = notifications.filter(item => !item.read).length;
-  const markRead = id => setNotifications(items => items.map(item => item.id === id ? {...item, read: true} : item));
-  const markAllRead = () => setNotifications(items => items.map(item => ({...item, read:true})));
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [notificationError, setNotificationError] = useState("");
+  useEffect(() => {
+    if (!isLoggedIn) return;
+    let active = true;
+    let pending = false;
+    const load = async () => {
+      if (pending) return;
+      pending = true;
+      try {
+        await ensureDemoVisitDate();
+        const response = await fetch(`${API_BASE}/api/notifications`, { cache: "no-store" });
+        if (!response.ok) throw new Error("알림 요청 실패");
+        const payload = await response.json();
+        if (active) {
+          setNotifications(Array.isArray(payload.notifications) ? payload.notifications : []);
+          setUnreadCount(Number(payload.unreadCount || 0));
+          setNotificationError("");
+        }
+      } catch {
+        if (active) setNotificationError("알림을 불러오지 못했습니다. Spring Boot와 데이터베이스를 확인하세요.");
+      } finally { pending = false; }
+    };
+    load();
+    const timer = window.setInterval(load, 30000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [isLoggedIn]);
+  const updateRead = async (url, method) => {
+    try {
+      const response = await fetch(`${API_BASE}${url}`, { method });
+      if (!response.ok) throw new Error("읽음 처리 실패");
+      const payload = await response.json();
+      setNotifications(Array.isArray(payload.notifications) ? payload.notifications : []);
+      setUnreadCount(Number(payload.unreadCount || 0));
+      setNotificationError("");
+    } catch { setNotificationError("알림 읽음 상태를 저장하지 못했습니다."); }
+  };
+  const markRead = id => updateRead(`/api/notifications/${id}/read`, "PATCH");
+  const markAllRead = () => updateRead("/api/notifications/read-all", "POST");
   const activeLabel = menuItems.find(([id]) => id === activePage)?.[1] || "대시보드";
   if (!isLoggedIn) return <LoginPage onLogin={logInDemoSession} />;
   return <div className="app-shell">
@@ -873,13 +903,13 @@ export default function App() {
     </aside>
     <main><header className="topbar"><div className="mobile-brand"><CoffeeLogo className="coffee-logo coffee-logo-small" /><span>Cafe Insight</span></div><div className="search"><span aria-hidden="true">⌕</span><input placeholder="매장 또는 메뉴 검색" aria-label="매장 또는 메뉴 검색" /></div><div className="top-actions"><span>{activeLabel}</span><i /><button type="button" className="icon-button notification-trigger" aria-label={`알림 ${unreadCount}개`} onClick={() => setActivePage("notifications")}>♧{unreadCount > 0 && <span className="notification-badge">{unreadCount}</span>}</button><span className="top-avatar">관</span><button type="button" className="top-logout-button" onClick={logOutDemoSession}>로그아웃</button></div></header>
       <div className="content">
-        {activePage === "dashboard" && <><Dashboard period={period} setPeriod={setPeriod} selectedStore={selectedStore} setSelectedStore={setSelectedStore}/><DashboardExtras notifications={notifications} onRead={markRead} goTo={setActivePage}/></>}
+        {activePage === "dashboard" && <><Dashboard period={period} setPeriod={setPeriod} selectedStore={selectedStore} setSelectedStore={setSelectedStore}/><DashboardExtras notifications={notifications} unreadCount={unreadCount} onRead={markRead} goTo={setActivePage}/></>}
         {activePage === "sales" && <SalesPage period={period} setPeriod={setPeriod} selectedStore={selectedStore} setSelectedStore={setSelectedStore}/>}
         {activePage === "stores" && <StoresPage/>}
         {activePage === "factors" && <FactorsPage/>}
         {activePage === "ai" && <AiPage/>}
         {activePage === "messages" && <MessagesPage/>}
-        {activePage === "notifications" && <NotificationsPage notifications={notifications} onRead={markRead} onReadAll={markAllRead}/>}
+        {activePage === "notifications" && <NotificationsPage notifications={notifications} unreadCount={unreadCount} error={notificationError} onRead={markRead} onReadAll={markAllRead}/>}
       </div>
     </main>
   </div>;
