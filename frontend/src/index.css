@@ -1731,5 +1731,9 @@ main {
 .ai-sales-answer strong { color: #275639; font-size: 15px; }
 .ai-sales-answer small { color: #8b988d; font-size: 11px; }
 .ai-sales-answer p { margin: 14px 0 0; color: #354b3b; font-size: 13px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sales-chart-tooltip { min-width: 150px; display: flex; flex-direction: column; gap: 8px; padding: 11px 13px; border: 1px solid #e5e9ee; border-radius: 10px; background: #fff; box-shadow: 0 8px 24px rgba(26, 39, 52, .12); color: #354b3b; font-size: 12px; }
+.sales-chart-tooltip strong { color: #275639; font-size: 12px; }
+.sales-chart-tooltip span { display: flex; justify-content: space-between; gap: 14px; color: #78867b; }
+.sales-chart-tooltip b { color: #26332b; font-weight: 700; white-space: nowrap; }
 .ai-sales-toolbar select:focus-visible, .ai-sales-form textarea:focus-visible { outline: 2px solid #5b8d73; outline-offset: 2px; }
 @media (max-width: 700px) { .ai-sales-metrics { grid-template-columns: 1fr; } .ai-sales-toolbar select { min-width: 170px; } }

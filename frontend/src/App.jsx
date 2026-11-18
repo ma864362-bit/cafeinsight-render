@@ -126,6 +126,7 @@ function RevenueChart({ selectedStore, setSelectedStore, period, setPeriod, data
   }).formatToParts(new Date()).map(part => [part.type, part.value]));
   const currentSeconds = Number(nowParts.hour) * 3600 + Number(nowParts.minute) * 60 + Number(nowParts.second);
   const liveBuckets = new Map();
+  const liveOrderBuckets = new Map();
   const liveStoreTotals = new Map();
   (data?.liveTrend ?? []).forEach(row => {
     const [hour, minute, second = 0] = row.time.split(":").map(Number);
@@ -137,14 +138,17 @@ function RevenueChart({ selectedStore, setSelectedStore, period, setPeriod, data
     const bucketMinute = Math.floor(minutes / 15) * 15;
     const label = `${String(Math.floor(bucketMinute / 60)).padStart(2, "0")}:${String(bucketMinute % 60).padStart(2, "0")}`;
     liveBuckets.set(label, (liveBuckets.get(label) ?? 0) + Number(row.sales || 0));
+    liveOrderBuckets.set(label, (liveOrderBuckets.get(label) ?? 0) + Number(row.orderCount || 0));
   });
   const liveRows = [];
   let cumulativeSales = 0;
+  let cumulativeOrders = 0;
   const currentBucket = Math.min(22 * 60 + 45, Math.floor(currentSeconds / (15 * 60)) * 15);
   for (let bucketMinute = 7 * 60; bucketMinute <= currentBucket; bucketMinute += 15) {
     const label = `${String(Math.floor(bucketMinute / 60)).padStart(2, "0")}:${String(bucketMinute % 60).padStart(2, "0")}`;
     cumulativeSales += liveBuckets.get(label) ?? 0;
-    liveRows.push({ label, sales: cumulativeSales });
+    cumulativeOrders += liveOrderBuckets.get(label) ?? 0;
+    liveRows.push({ label, sales: cumulativeSales, orderCount: cumulativeOrders });
   }
 
   const periodRows = (selectedStore === "all" ? (data?.daily ?? []) : (selected?.daily ?? []))
@@ -187,15 +191,22 @@ function RevenueChart({ selectedStore, setSelectedStore, period, setPeriod, data
           <XAxis dataKey="label" ticks={axisTicks} interval={0} tick={{ fill: "#8b93a1", fontSize: 10 }} tickLine={false} axisLine={{ stroke: "#e5e9ee" }} minTickGap={0} />
           <YAxis domain={[0, max]} allowDataOverflow tickFormatter={value => `${Number(value).toFixed(isLive ? 1 : 0)}만`} tick={{ fill: "#8b93a1", fontSize: 10 }} tickLine={false} axisLine={false} width={48} />
           <Tooltip
-            labelFormatter={label => {
-              if (isLive) return `${label} 구간까지 누적`;
-              if (period !== "7일") return label;
-              const date = datesByLabel.get(label);
-              const weekday = date && new Intl.DateTimeFormat("ko-KR", { timeZone: "UTC", weekday: "long" }).format(new Date(`${date}T00:00:00Z`));
-              return weekday ? `${label} (${weekday})` : label;
+            content={({ active, payload }) => {
+              const point = payload?.[0]?.payload;
+              if (!active || !point) return null;
+              const date = point.date ?? datesByLabel.get(point.label);
+              const weekday = !isLive && date
+                ? new Intl.DateTimeFormat("ko-KR", { timeZone: "UTC", weekday: "long" }).format(new Date(`${date}T00:00:00Z`))
+                : "";
+              const heading = isLive
+                ? `${point.label} 구간까지 누적`
+                : `${point.label}${weekday ? ` (${weekday})` : ""}`;
+              return <div className="sales-chart-tooltip">
+                <strong>{heading}</strong>
+                <span>{isLive ? "누적 매출" : "매출"}<b>{formatCurrency(Number(point.sales || 0))}</b></span>
+                <span>{isLive ? "누적 주문 건수" : "주문 건수"}<b>{Number(point.orderCount || 0).toLocaleString("ko-KR")}건</b></span>
+              </div>;
             }}
-            formatter={value => [formatCurrency(Number(value) * 10000), isLive ? "누적 매출" : "매출"]}
-            contentStyle={{ border: "1px solid #e5e9ee", borderRadius: 10, boxShadow: "0 8px 24px rgba(26, 39, 52, .12)" }}
           />
           <Bar dataKey="chartValue" name={isLive ? "누적 매출" : "매출"} fill="var(--chart-color, #426b5b)" radius={[4, 4, 0, 0]} maxBarSize={isLive ? 14 : 38} isAnimationActive animationDuration={300} />
         </BarChart>

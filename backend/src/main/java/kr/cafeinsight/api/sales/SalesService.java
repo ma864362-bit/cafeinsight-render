@@ -188,7 +188,8 @@ public class SalesService {
         List<Map<String, Object>> liveTrend = jdbc.query("""
                 SELECT o.store_id, s.store_name,
                        DATE_FORMAT(o.ordered_at, '%H:%i:%s') AS order_minute,
-                       SUM(o.total_amount) AS total_sales
+                       SUM(o.total_amount) AS total_sales,
+                       COUNT(*) AS order_count
                 FROM SALES_ORDERS o
                 JOIN STORES s ON s.store_id = o.store_id
                 WHERE s.status <> 'DELETED' AND DATE(o.ordered_at) = ?
@@ -200,6 +201,7 @@ public class SalesService {
             item.put("storeName", rs.getString("store_name"));
             item.put("time", rs.getString("order_minute"));
             item.put("sales", asDecimal(rs.getObject("total_sales")));
+            item.put("orderCount", rs.getLong("order_count"));
             return item;
         }, Date.valueOf(to));
 
