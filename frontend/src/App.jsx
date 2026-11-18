@@ -9,7 +9,7 @@ const menuItems = [
   ["factors", "외부요인 분석", "☼"],
   ["ai", "AI 매출 분석", "✳"],
   ["messages", "메시지", "✉"],
-  ["notifications", "알림", "♧"],
+  ["notifications", "알림", "🔔"],
 ];
 
 const formatCurrency = (value) => `₩ ${Math.round(value).toLocaleString("ko-KR")}`;
@@ -1032,7 +1032,7 @@ export default function App() {
       <nav className="nav-list" aria-label="주 메뉴">{menuItems.map(([id, label, icon]) => <button type="button" key={id} className={`nav-item ${activePage === id ? "active" : ""}`} onClick={() => setActivePage(id)}><span aria-hidden="true">{icon}</span>{label}{id === "notifications" && unreadCount > 0 && <b className="notification-badge">{unreadCount}</b>}</button>)}</nav>
       <div className="sidebar-bottom"><div className="help-card"><div className="help-icon">?</div><strong>도움이 필요하신가요?</strong><p>서비스 이용에 궁금한 점이 있다면 확인해 보세요.</p><button type="button" onClick={() => setActivePage("contact")}>문의하기 →</button></div><div className="profile"><span className="avatar">관</span><span><strong>매장 관리자</strong><small>{loginAccount}</small></span><button type="button" className="logout-button" onClick={logOutDemoSession}>로그아웃</button></div></div>
     </aside>
-    <main><header className="topbar"><div className="mobile-brand"><CoffeeLogo className="coffee-logo coffee-logo-small" /><span>Cafe Insight</span></div><div className="search"><span aria-hidden="true">⌕</span><input placeholder="매장 또는 메뉴 검색" aria-label="매장 또는 메뉴 검색" /></div><div className="top-actions"><span>{activeLabel}</span><i /><button type="button" className="icon-button notification-trigger" aria-label={`알림 ${unreadCount}개`} onClick={() => setActivePage("notifications")}>♧{unreadCount > 0 && <span className="notification-badge">{unreadCount}</span>}</button><span className="top-avatar">관</span><button type="button" className="top-logout-button" onClick={logOutDemoSession}>로그아웃</button></div></header>
+    <main><header className="topbar"><div className="mobile-brand"><CoffeeLogo className="coffee-logo coffee-logo-small" /><span>Cafe Insight</span></div><div className="top-actions"><span>{activeLabel}</span><i /><button type="button" className="icon-button notification-trigger" aria-label={`알림 ${unreadCount}개`} onClick={() => setActivePage("notifications")}>🔔{unreadCount > 0 && <span className="notification-badge">{unreadCount}</span>}</button><span className="top-avatar">관</span><button type="button" className="top-logout-button" onClick={logOutDemoSession}>로그아웃</button></div></header>
       <div className="content">
         {activePage === "dashboard" && <><Dashboard period={period} setPeriod={setPeriod} selectedStore={selectedStore} setSelectedStore={setSelectedStore}/><DashboardExtras notifications={notifications} unreadCount={unreadCount} onRead={markRead} goTo={setActivePage}/></>}
         {activePage === "sales" && <SalesPage period={period} setPeriod={setPeriod} selectedStore={selectedStore} setSelectedStore={setSelectedStore}/>}
