@@ -3,6 +3,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { cafeInsightApi } from "./models/cafeInsightApi";
 import { ensureDemoVisitDate, useSalesController } from "./controllers/useSalesController";
 import { useNotificationController } from "./controllers/useNotificationController";
+import { useAiSalesController } from "./controllers/useAiSalesController";
 
 // 왼쪽 메뉴: 화면 이름, 실제 화면 키, 아이콘 순서로 적습니다.
 const menuItems = [
@@ -740,74 +741,19 @@ function FactorsPage() {
   </>;
 }
 
-async function fetchAiSalesAnalysis(storeId, question) {
-  const response = await cafeInsightApi.analyzeSales({ storeId, days: 1, question });
-  const result = await response.json().catch(() => null);
-  if (!response.ok || !result?.ok) throw new Error(result?.message || "AI 분석을 받지 못했습니다.");
-  return result;
-}
-
 function AiPage() {
-  const [storeId, setStoreId] = useState("all");
-  const [question, setQuestion] = useState("");
-  const [analysis, setAnalysis] = useState(null);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const { data, state } = useSalesData("하루");
-  const stores = data?.stores ?? [];
-  const selected = stores.find(store => String(store.id) === storeId);
-  const orderCount = Number(storeId === "all" ? data?.orderCount : selected?.orderCount) || 0;
-  const hasOrders = orderCount > 0;
-  const selectionRef = useRef(storeId);
-  const autoAnalysisKeyRef = useRef("");
-  selectionRef.current = storeId;
-
-  useEffect(() => { setAnalysis(null); setError(""); setBusy(false); }, [storeId]);
-
-  async function generateAnalysis(event) {
-    event.preventDefault();
-    if (busy || state !== "ready" || orderCount === 0) return;
-    const requestedSelection = storeId;
-    setBusy(true);
-    setAnalysis(null);
-    setError("");
-    try {
-      const result = await fetchAiSalesAnalysis(requestedSelection, question.trim());
-      if (selectionRef.current === requestedSelection) {
-        setAnalysis({ answer: result.answer, model: result.model, time: new Date().toLocaleString("ko-KR") });
-      }
-    } catch (cause) {
-      if (selectionRef.current === requestedSelection) {
-        setError(cause.message || "AI 분석 서버에 연결하지 못했습니다.");
-      }
-    } finally { setBusy(false); }
-  }
-
-  useEffect(() => {
-    if (state !== "ready" || !hasOrders) return undefined;
-    const key = `${data?.to || "today"}:${storeId}`;
-    if (autoAnalysisKeyRef.current === key) return undefined;
-    autoAnalysisKeyRef.current = key;
-    setBusy(true);
-    setAnalysis(null);
-    setError("");
-    fetchAiSalesAnalysis(storeId, "오늘 현재까지의 실제 매출과 시간대별 흐름을 요약하고, 확인되는 내용과 오늘 운영에 참고할 제안을 알려줘.")
-      .then(result => {
-        if (autoAnalysisKeyRef.current === key && selectionRef.current === storeId) {
-          setAnalysis({ answer: result.answer, model: result.model, time: new Date().toLocaleString("ko-KR") });
-        }
-      })
-      .catch(cause => { if (autoAnalysisKeyRef.current === key && selectionRef.current === storeId) setError(cause.message || "AI 분석 서버에 연결하지 못했습니다."); })
-      .finally(() => { if (autoAnalysisKeyRef.current === key && selectionRef.current === storeId) setBusy(false); });
-    return undefined;
-  }, [state, storeId, data?.to, hasOrders]);
+  const {
+    data, state, storeId, selectStore, question, setQuestion, analysis,
+    followUpAnswers, followUpError, followUpBusy, error, busy,
+    stores, selected, orderCount, askFollowUp,
+  } = useAiSalesController();
 
   return <>
     <PageTitle label="AI INSIGHTS" title="AI 매출 분석" description="실제 데이터베이스의 오늘 매출을 AI가 분석합니다." />
     <section className="panel ai-sales-panel">
       <div className="panel-head"><div><h2>분석 대상</h2><p>매장을 선택하면 오늘 매출을 자동으로 분석합니다.</p></div></div>
       <div className="ai-sales-toolbar">
-        <label>매장 <select value={storeId} onChange={event => setStoreId(event.target.value)} disabled={busy}>
+        <label>매장 <select value={storeId} onChange={event => selectStore(event.target.value)} disabled={busy || followUpBusy}>
           <option value="all">전체 매장</option>
           {stores.map(store => <option key={store.id} value={store.id}>{store.name}</option>)}
         </select></label>
@@ -821,12 +767,18 @@ function AiPage() {
       {analysis && <div className="ai-sales-answer ai-sales-today-answer" aria-live="polite"><div><strong>오늘의 AI 매출 분석</strong><small>{analysis.time} · {analysis.model}</small></div><p>{analysis.answer}</p></div>}
     </section>
     <section className="panel ai-sales-panel">
-      <div className="panel-head"><div><h2>추가 질문 또는 다시 분석</h2><p>현재 선택한 매장의 오늘 데이터로 다시 분석합니다.</p></div><span className="support-ai-badge">Groq AI</span></div>
-      <form className="ai-sales-form" onSubmit={generateAnalysis}>
-        <label htmlFor="ai-sales-question">추가로 궁금한 점 <span>(선택)</span></label>
+      <div className="panel-head"><div><h2>추가 질문</h2><p>질문과 답변은 위의 오늘 매출 분석을 유지한 채 아래에 쌓입니다.</p></div><span className="support-ai-badge">Groq AI</span></div>
+      <form className="ai-sales-form" onSubmit={askFollowUp}>
+        <label htmlFor="ai-sales-question">추가 질문</label>
         <textarea id="ai-sales-question" value={question} onChange={event => setQuestion(event.target.value)} maxLength={500} placeholder="예: 오늘 매출이 가장 많이 발생한 시간대와 운영 제안을 알려줘" />
-        <button type="submit" className="primary-action" disabled={busy || state !== "ready" || orderCount === 0}>{busy ? "분석하는 중..." : "오늘 매출 다시 분석"}</button>
+        <button type="submit" className="primary-action" disabled={busy || followUpBusy || state !== "ready" || orderCount === 0 || !question.trim()}>{followUpBusy ? "답변을 준비하는 중..." : "질문 답변 받기"}</button>
       </form>
+      {followUpError && <p className="ai-sales-message is-error" role="alert">{followUpError}</p>}
+      {followUpAnswers.map((item, index) => <article className="ai-sales-answer ai-followup-answer" key={`${item.time}-${index}`} aria-live="polite">
+        <div><strong>추가 질문 답변 {index + 1}</strong><small>{item.time} · {item.model}</small></div>
+        <p><strong>질문:</strong> {item.question}</p>
+        <p><strong>답변:</strong><br />{item.answer}</p>
+      </article>)}
     </section>
   </>;
 }
