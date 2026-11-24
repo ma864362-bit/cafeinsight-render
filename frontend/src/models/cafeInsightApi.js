@@ -1,0 +1,25 @@
+export const API_BASE = (import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? "" : "http://localhost:8080")).replace(/\/$/, "");
+
+/** Model: HTTP API access lives here so pages do not own server configuration. */
+export function apiRequest(path, options) {
+  const url = /^https?:\/\//i.test(path) ? path : `${API_BASE}${path}`;
+  return fetch(url, options);
+}
+
+export const cafeInsightApi = {
+  alignDemoDate: () => apiRequest("/api/orders/demo-date", { method: "POST" }),
+  getSales: (from, to) => apiRequest(`/api/sales?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { cache: "no-store" }),
+  getOrders: () => apiRequest("/api/orders", { cache: "no-store" }),
+  getStores: () => apiRequest("/api/stores"),
+  createStore: (payload) => apiRequest("/api/stores", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }),
+  deleteStore: (id) => apiRequest(`/api/stores/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  analyzeSales: (payload) => apiRequest("/api/analyses/ai-sales", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }),
+  askGroq: (question) => apiRequest("/api/integrations/groq/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }) }),
+  getIntegrationStatus: () => apiRequest("/api/integrations/status", { cache: "no-store" }),
+  testIntegration: (provider) => apiRequest(`/api/integrations/${provider}/test`, { method: "POST" }),
+  getNotifications: () => apiRequest("/api/notifications", { cache: "no-store" }),
+  markNotificationRead: (id) => apiRequest(`/api/notifications/${encodeURIComponent(id)}/read`, { method: "PATCH" }),
+  markAllNotificationsRead: () => apiRequest("/api/notifications/read-all", { method: "POST" }),
+};
+
+export const STORE_API_URL = `${API_BASE}/api/stores`;

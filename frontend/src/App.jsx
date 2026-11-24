@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { cafeInsightApi } from "./models/cafeInsightApi";
+import { ensureDemoVisitDate, useSalesController } from "./controllers/useSalesController";
+import { useNotificationController } from "./controllers/useNotificationController";
 
 // 왼쪽 메뉴: 화면 이름, 실제 화면 키, 아이콘 순서로 적습니다.
 const menuItems = [
@@ -59,64 +62,7 @@ function PeriodSelector({ period, setPeriod }) {
   return <div className="periods" aria-label="조회 기간">{["하루", "7일", "한 달"].map((item) => <button type="button" key={item} className={period === item ? "selected" : ""} onClick={() => setPeriod(item)}>{item}</button>)}</div>;
 }
 
-function seoulDateKey(date = new Date()) {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit",
-  }).formatToParts(date).map(part => [part.type, part.value]));
-  return `${parts.year}-${parts.month}-${parts.day}`;
-}
-
-function salesDateRange(period, today = new Date()) {
-  const to = seoulDateKey(today);
-  const start = new Date(`${to}T00:00:00Z`);
-  if (period === "한 달") start.setUTCDate(start.getUTCDate() - 29);
-  else if (period === "7일") start.setUTCDate(start.getUTCDate() - 6);
-  return { from: start.toISOString().slice(0, 10), to };
-}
-
-let demoDateRequest = null;
-function ensureDemoVisitDate() {
-  const day = seoulDateKey();
-  if (demoDateRequest?.day === day) return demoDateRequest.promise;
-  const promise = fetch(`${API_BASE}/api/orders/demo-date`, { method: "POST" })
-    .then(response => {
-      if (!response.ok) throw new Error("시연 매출 날짜를 맞추지 못했습니다.");
-      return response.json();
-    })
-    .catch(error => {
-      if (demoDateRequest?.promise === promise) demoDateRequest = null;
-      throw error;
-    });
-  demoDateRequest = { day, promise };
-  return promise;
-}
-
-function useSalesData(period) {
-  const [data, setData] = useState(null);
-  const [failedRange, setFailedRange] = useState("");
-  const { from, to } = salesDateRange(period);
-  const rangeKey = `${from}:${to}`;
-  useEffect(() => {
-    let active = true;
-    let pending = false;
-    const load = () => {
-      if (pending) return;
-      pending = true;
-      ensureDemoVisitDate()
-        .then(() => fetch(`${API_BASE}/api/sales?from=${from}&to=${to}`, { cache: "no-store" }))
-        .then(response => { if (!response.ok) throw new Error("매출 요청 실패"); return response.json(); })
-        .then(payload => { if (active) { setData(payload); setFailedRange(""); } })
-        .catch(() => { if (active) setFailedRange(rangeKey); })
-        .finally(() => { pending = false; });
-    };
-    load();
-    const timer = window.setInterval(load, 30000);
-    return () => { active = false; window.clearInterval(timer); };
-  }, [from, to, rangeKey]);
-  const dataMatchesRange = data?.from === from && data?.to === to;
-  const state = dataMatchesRange ? "ready" : failedRange === rangeKey ? "error" : "loading";
-  return { data, state };
-}
+const useSalesData = useSalesController;
 
 function RevenueChart({ selectedStore, setSelectedStore, period, setPeriod, data, state }) {
   const availableStores = data?.stores ?? [];
@@ -251,7 +197,7 @@ function LiveOrdersPanel() {
   useEffect(() => {
     let active = true;
     const load = () => ensureDemoVisitDate()
-      .then(() => fetch(`${API_BASE}/api/orders`, { cache: "no-store" }))
+      .then(() => cafeInsightApi.getOrders())
       .then(response => { if (!response.ok) throw new Error("API unavailable"); return response.json(); })
       .then(payload => {
         if (!active) return;
@@ -316,18 +262,16 @@ const initialMessages = [
   { id: 3, name: "강남역점", subject: "이번 주 운영 보고", body: "유동 인구가 많은 역세권 상권 특성을 고려해 주중과 주말 매출을 비교했습니다.", time: "10월 23일", unread: false },
 ];
 const branchInfo = [
-  { id: "myeongdong", name: "독립문역 1호점", region: "서울특별시 종로구 통일로 247", areaType: "골목상권", code: "ST-001", status: "운영 중", manager: "김민수", hours: "08:00 ~ 22:00", lat: 37.5748, lon: 126.9578 },
-  { id: "gangnam", name: "망원시장점", region: "서울특별시 마포구 월드컵로 74", areaType: "전통시장", code: "ST-002", status: "운영 중", manager: "이지현", hours: "07:30 ~ 22:30", lat: 37.5563, lon: 126.9103 },
-  { id: "yeouido", name: "강남역점", region: "서울특별시 강남구 강남대로 지하 396", areaType: "발달상권", code: "ST-003", status: "운영 중", manager: "박서준", hours: "08:00 ~ 21:00", lat: 37.4979, lon: 127.0276 },
+  { id: "myeongdong", name: "독립문역 1호점", region: "서울특별시 종로구 통일로 247", areaType: "골목상권", code: "ST-001", status: "운영 중", manager: "김민수", hours: "07:00 ~ 23:00", lat: 37.5748, lon: 126.9578 },
+  { id: "gangnam", name: "망원시장점", region: "서울특별시 마포구 월드컵로 74", areaType: "전통시장", code: "ST-002", status: "운영 중", manager: "이지현", hours: "07:00 ~ 23:00", lat: 37.5563, lon: 126.9103 },
+  { id: "yeouido", name: "강남역점", region: "서울특별시 강남구 강남대로 지하 396", areaType: "발달상권", code: "ST-003", status: "운영 중", manager: "박서준", hours: "07:00 ~ 23:00", lat: 37.4979, lon: 127.0276 },
 ];
 const defaultStoreNames = new Set(branchInfo.map(store => store.name));
 function canDeleteStore(store) {
   return Boolean(store) && (store.deletable ?? !defaultStoreNames.has(store.name));
 }
 // React가 요청을 보낼 Spring Boot 서버 주소입니다. 기본값은 로컬 개발 주소입니다.
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? "" : "http://localhost:8080")).replace(/\/$/, "");
 const KAKAO_MAP_KEY = (import.meta.env.VITE_KAKAO_MAP_KEY || "").trim();
-const STORE_API_URL = `${API_BASE}/api/stores`;
 function normalizeApiStore(store) { return { ...store, id: String(store.id) }; }
 
 function fallbackStoreCoordinates(branch) {
@@ -492,7 +436,9 @@ function readSavedStores() {
       ? null
       : window.localStorage.getItem("cafe-insight-stores");
     const savedStores = savedText ? JSON.parse(savedText) : null;
-    return Array.isArray(savedStores) ? savedStores : branchInfo;
+    return Array.isArray(savedStores)
+      ? savedStores.map((store) => ({ ...store, hours: "07:00 ~ 23:00" }))
+      : branchInfo;
   } catch {
     return branchInfo;
   }
@@ -510,14 +456,14 @@ function StoresPage() {
     name: "",
     region: "",
     manager: "",
-    hours: "09:00 ~ 21:00",
+    hours: "07:00 ~ 23:00",
   });
 
   // 매장 관리 화면이 열리면 먼저 Spring Boot 서버에서 최신 목록을 가져옵니다.
   useEffect(() => {
     let isPageOpen = true;
 
-    fetch(STORE_API_URL)
+    cafeInsightApi.getStores()
       .then((response) => {
         if (!response.ok) throw new Error("서버에 연결할 수 없습니다.");
         return response.json();
@@ -578,16 +524,12 @@ function StoresPage() {
 
     if (saveLocation === "mysql") {
       try {
-        const response = await fetch(STORE_API_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
+        const response = await cafeInsightApi.createStore({
             name: newStore.name,
             region: newStore.region,
             areaType: "골목상권",
             manager: newStore.manager,
             hours: newStore.hours,
-          }),
         });
         const savedStore = await response.json();
         if (!response.ok) throw new Error(savedStore.message || "매장을 저장하지 못했습니다.");
@@ -604,7 +546,7 @@ function StoresPage() {
       setSelectedId(newStore.id);
     }
 
-    setForm({ name: "", region: "", manager: "", hours: "09:00 ~ 21:00" });
+    setForm({ name: "", region: "", manager: "", hours: "07:00 ~ 23:00" });
     setShowAddForm(false);
   }
 
@@ -614,9 +556,7 @@ function StoresPage() {
 
     if (saveLocation === "mysql") {
       try {
-        const response = await fetch(`${STORE_API_URL}/${encodeURIComponent(deleteId)}`, {
-          method: "DELETE",
-        });
+        const response = await cafeInsightApi.deleteStore(deleteId);
         if (!response.ok) throw new Error(response.status === 403
           ? "기본 매장 3개는 삭제할 수 없습니다."
           : "매장을 삭제하지 못했습니다.");
@@ -737,7 +677,7 @@ function StoresPage() {
               <label>매장명<input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="예: 홍대입구점" /></label>
               <label>주소·위치<input required value={form.region} onChange={(event) => setForm({ ...form, region: event.target.value })} placeholder="예: 서울 마포구 서교동" /></label>
               <label>매장 관리자<input required value={form.manager} onChange={(event) => setForm({ ...form, manager: event.target.value })} placeholder="담당자 이름" /></label>
-              <label>영업 시간<input required value={form.hours} onChange={(event) => setForm({ ...form, hours: event.target.value })} placeholder="09:00 ~ 21:00" /></label>
+              <label>영업 시간<input required value={form.hours} onChange={(event) => setForm({ ...form, hours: event.target.value })} placeholder="07:00 ~ 23:00" /></label>
               <div className="store-form-actions">
                 <button type="button" className="outline-action" onClick={() => setShowAddForm(false)}>취소</button>
                 <button type="submit" className="primary-action">매장 등록</button>
@@ -801,11 +741,7 @@ function FactorsPage() {
 }
 
 async function fetchAiSalesAnalysis(storeId, question) {
-  const response = await fetch(`${API_BASE}/api/analyses/ai-sales`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ storeId, days: 1, question }),
-  });
+  const response = await cafeInsightApi.analyzeSales({ storeId, days: 1, question });
   const result = await response.json().catch(() => null);
   if (!response.ok || !result?.ok) throw new Error(result?.message || "AI 분석을 받지 못했습니다.");
   return result;
@@ -906,7 +842,7 @@ const supportFaqs = [
 ];
 function ContactPage(){
   const [question,setQuestion]=useState("");const [answer,setAnswer]=useState("");const [error,setError]=useState("");const [busy,setBusy]=useState(false);
-  async function askAi(event){event.preventDefault();const text=question.trim();if(!text||busy)return;setBusy(true);setAnswer("");setError("");try{const response=await fetch(`${API_BASE}/api/integrations/groq/ask`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question:text})});const result=await response.json().catch(()=>null);if(!response.ok||!result?.ok)throw new Error(result?.message||"AI 답변을 받지 못했습니다. 서버 연결을 확인하세요.");setAnswer(result.answer||"");}catch(cause){setError(cause.message||"AI 문의를 보내지 못했습니다.");}finally{setBusy(false);}}
+  async function askAi(event){event.preventDefault();const text=question.trim();if(!text||busy)return;setBusy(true);setAnswer("");setError("");try{const response=await cafeInsightApi.askGroq(text);const result=await response.json().catch(()=>null);if(!response.ok||!result?.ok)throw new Error(result?.message||"AI 답변을 받지 못했습니다. 서버 연결을 확인하세요.");setAnswer(result.answer||"");}catch(cause){setError(cause.message||"AI 문의를 보내지 못했습니다.");}finally{setBusy(false);}}
   return <><PageTitle label="SUPPORT" title="문의하기" description="자주 묻는 질문을 확인하거나 AI에게 직접 질문해 보세요."/><section className="panel support-faq"><div className="panel-head"><div><h2>자주 묻는 질문</h2><p>서비스 사용과 매출 데이터에 관한 안내입니다.</p></div></div><div className="faq-list">{supportFaqs.map(([q,a])=><details className="faq-item" key={q}><summary>{q}<span aria-hidden="true">⌄</span></summary><p>{a}</p></details>)}</div></section><section className="panel support-ai"><div className="panel-head"><div><h2>AI에게 질문하기</h2><p>서비스나 매출에 관해 궁금한 내용을 입력하세요.</p></div><span className="support-ai-badge">Groq AI</span></div><form className="support-question-form" onSubmit={askAi}><label htmlFor="support-question">질문</label><textarea id="support-question" value={question} onChange={event=>setQuestion(event.target.value)} maxLength={500} placeholder="예: 매출 변화율은 어떤 방식으로 계산되나요?"/><div className="support-question-actions"><small>{question.length}/500</small><button type="submit" className="primary-action" disabled={busy||!question.trim()}>{busy?"답변을 준비하고 있어요…":"질문하기"}</button></div></form>{error&&<p className="support-error" role="alert">{error}</p>}{answer&&<div className="support-answer" aria-live="polite"><strong>AI 답변</strong><p>{answer}</p></div>}</section></>;
 }
 function NotificationsPage({notifications,unreadCount,error,onRead,onReadAll}){return <><PageTitle label="NOTIFICATIONS" title="알림" description="07:00~23:00 주문의 한 시간 매출 변동을 확인합니다."><button type="button" className="outline-action" onClick={onReadAll} disabled={!unreadCount}>모두 읽음 처리</button></PageTitle><section className="panel"><div className="panel-head"><div><h2>전체 알림</h2><p>읽지 않은 알림 {unreadCount}개 · 최근 {notifications.length}개</p></div></div>{error&&<p className="live-orders-empty">{error}</p>}{!error&&!notifications.length&&<p className="live-orders-empty">아직 생성된 매출 알림이 없습니다.</p>}<div className="notification-list">{notifications.map(n=><button type="button" key={n.id} onClick={()=>onRead(n.id)} className={`notification-item ${n.read?"is-read":""}`}><span className="notice-dot"/><span><span className="notification-tag">{n.type}</span><strong>{n.title}</strong><small>{n.detail}</small><em>{n.time} · {n.read?"읽음":"읽지 않음 (클릭하여 읽기)"}</em></span></button>)}</div></section></>}
@@ -970,85 +906,7 @@ export default function App() {
   }, [activePage, isLoggedIn]);
   const [period, setPeriod] = useState("7일");
   const [selectedStore, setSelectedStore] = useState("all");
-  const [notifications, setNotifications] = useState([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [notificationError, setNotificationError] = useState("");
-  const [newAlert, setNewAlert] = useState(null);
-  useEffect(() => {
-    if (!isLoggedIn) return;
-    let active = true;
-    let pending = false;
-    let refreshAfterPending = false;
-    let timer;
-    let hasInitialSnapshot = false;
-    let knownIds = new Set();
-    const load = async () => {
-      if (pending) { refreshAfterPending = true; return; }
-      pending = true;
-      try {
-        await ensureDemoVisitDate();
-        const response = await fetch(`${API_BASE}/api/notifications`, { cache: "no-store" });
-        if (!response.ok) throw new Error("알림 요청 실패");
-        const payload = await response.json();
-        if (active) {
-          const items = Array.isArray(payload.notifications) ? payload.notifications : [];
-          if (hasInitialSnapshot) {
-            const newUnread = items.filter(item => !item.read && !knownIds.has(String(item.id)));
-            if (newUnread.length) setNewAlert({
-              title: newUnread.length === 1 ? newUnread[0].title : `새 매출 알림 ${newUnread.length}건`,
-              detail: newUnread.length === 1 ? newUnread[0].detail : "알림 페이지에서 확인하세요.",
-            });
-          }
-          knownIds = new Set(items.map(item => String(item.id)));
-          hasInitialSnapshot = true;
-          setNotifications(items);
-          setUnreadCount(Number(payload.unreadCount || 0));
-          setNotificationError("");
-        }
-      } catch {
-        if (active) setNotificationError("알림을 불러오지 못했습니다. Spring Boot와 데이터베이스를 확인하세요.");
-      } finally {
-        pending = false;
-        if (active && refreshAfterPending) {
-          refreshAfterPending = false;
-          void load();
-        }
-      }
-    };
-    const scheduleNext = () => {
-      const now = Date.now();
-      const nextHalfMinute = (Math.floor(now / 30000) + 1) * 30000;
-      timer = window.setTimeout(() => { void load(); scheduleNext(); }, nextHalfMinute - now + 500);
-    };
-    const onReturn = () => { if (!document.hidden) void load(); };
-    void load();
-    scheduleNext();
-    window.addEventListener("focus", onReturn);
-    document.addEventListener("visibilitychange", onReturn);
-    return () => {
-      active = false;
-      window.clearTimeout(timer);
-      window.removeEventListener("focus", onReturn);
-      document.removeEventListener("visibilitychange", onReturn);
-    };
-  }, [isLoggedIn]);
-  useEffect(() => {
-    if (!newAlert) return;
-    const timer = window.setTimeout(() => setNewAlert(null), 8000);
-    return () => window.clearTimeout(timer);
-  }, [newAlert]);
-  const updateRead = async (url, method) => {
-    try {
-      const response = await fetch(`${API_BASE}${url}`, { method });
-      if (!response.ok) throw new Error("읽음 처리 실패");
-      const payload = await response.json();
-      setNotifications(Array.isArray(payload.notifications) ? payload.notifications : []);
-      setUnreadCount(Number(payload.unreadCount || 0));
-      setNotificationError("");
-    } catch { setNotificationError("알림 읽음 상태를 저장하지 못했습니다."); }
-  };
-  const markRead = id => updateRead(`/api/notifications/${id}/read`, "PATCH");
-  const markAllRead = () => updateRead("/api/notifications/read-all", "POST");
+  const { notifications, unreadCount, notificationError, newAlert, setNewAlert, markRead, markAllRead } = useNotificationController(isLoggedIn);
   const activeLabel = menuItems.find(([id]) => id === activePage)?.[1] || (activePage === "contact" ? "문의하기" : "대시보드");
   if (!isLoggedIn) return <LoginPage onLogin={logInDemoSession} />;
   return <div className="app-shell">

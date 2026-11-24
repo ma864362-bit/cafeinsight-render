@@ -1,22 +1,21 @@
 package kr.cafeinsight.api.config;
 
-import org.springframework.jdbc.core.JdbcTemplate;
+import java.util.Map;
+
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.Map;
-
+/** Controller: exposes the health-check API without direct database access. */
 @RestController
 public class HealthController {
-    private final JdbcTemplate jdbc;
+    private final HealthService health;
 
-    public HealthController(JdbcTemplate jdbc) {
-        this.jdbc = jdbc;
+    public HealthController(HealthService health) {
+        this.health = health;
     }
 
     @GetMapping("/api/health")
     public Map<String, Object> health() {
-        jdbc.queryForObject("SELECT 1", Integer.class);
-        return Map.of("ok", true, "database", "mysql");
+        return health.check();
     }
 }
