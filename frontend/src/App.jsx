@@ -677,7 +677,7 @@ function StoresPage() {
               <label>매장명<input required value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="예: 홍대입구점" /></label>
               <label>주소·위치<input required value={form.region} onChange={(event) => setForm({ ...form, region: event.target.value })} placeholder="예: 서울 마포구 서교동" /></label>
               <label>매장 관리자<input required value={form.manager} onChange={(event) => setForm({ ...form, manager: event.target.value })} placeholder="담당자 이름" /></label>
-              <label>영업 시간<input required value={form.hours} onChange={(event) => setForm({ ...form, hours: event.target.value })} placeholder="07:00 ~ 23:00" /></label>
+              <label>영업 시간<input required value={form.hours} readOnly aria-readonly="true" /></label>
               <div className="store-form-actions">
                 <button type="button" className="outline-action" onClick={() => setShowAddForm(false)}>취소</button>
                 <button type="submit" className="primary-action">매장 등록</button>

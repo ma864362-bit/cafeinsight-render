@@ -19,6 +19,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class StoreService {
+    private static final String STORE_OPENING_HOURS = "07:00 ~ 23:00";
     private static final Set<String> PROTECTED_AREA_CODES = Set.of(
             "SEOUL-ALLEY-INDEPENDENCE-01",
             "SEOUL-TRADITIONAL-MANGWON",
@@ -40,7 +41,7 @@ public class StoreService {
         return jdbc.query("""
                 SELECT s.store_id, s.store_name, s.store_address,
                        area_code.code_name AS area_type,
-                       s.manager_name, s.opening_hours,
+                       s.manager_name,
                        status_code.code_name AS status, a.area_name, a.area_code
                 FROM STORES s
                 JOIN COMMERCIAL_AREAS a ON a.area_id = s.area_id
@@ -53,7 +54,7 @@ public class StoreService {
                 """, (rs, rowNum) -> mapRow(
                 rs.getLong("store_id"), rs.getString("store_name"), rs.getString("store_address"),
                 rs.getString("area_name"), rs.getString("area_type"), rs.getString("status"),
-                rs.getString("manager_name"), rs.getString("opening_hours"),
+                rs.getString("manager_name"),
                 rs.getString("area_code")));
     }
 
@@ -91,7 +92,7 @@ public class StoreService {
             statement.setString(5, areaTypeCode);
             statement.setString(6, "Cafe Insight");
             statement.setString(7, request.manager().trim());
-            statement.setString(8, request.hours().trim());
+            statement.setString(8, STORE_OPENING_HOURS);
             return statement;
         }, storeKey);
 
@@ -119,7 +120,7 @@ public class StoreService {
         return jdbc.queryForObject("""
                 SELECT s.store_id, s.store_name, s.store_address,
                        area_code.code_name AS area_type,
-                       s.manager_name, s.opening_hours,
+                       s.manager_name,
                        status_code.code_name AS status, a.area_name, a.area_code
                 FROM STORES s
                 JOIN COMMERCIAL_AREAS a ON a.area_id = s.area_id
@@ -131,15 +132,15 @@ public class StoreService {
                 """, (rs, rowNum) -> mapRow(
                 rs.getLong("store_id"), rs.getString("store_name"), rs.getString("store_address"),
                 rs.getString("area_name"), rs.getString("area_type"), rs.getString("status"),
-                rs.getString("manager_name"), rs.getString("opening_hours"),
+                rs.getString("manager_name"),
                 rs.getString("area_code")), id);
     }
 
     private StoreDto mapRow(long id, String name, String region, String area, String areaType,
-                            String status, String manager, String hours, String areaCode) {
+                            String status, String manager, String areaCode) {
         // DB의 이름을 React 화면에서 사용하는 이름으로 바꿔 줍니다.
         return new StoreDto(String.valueOf(id), name, region, area, areaType,
-                "ST-" + String.format("%03d", id), status, manager, hours,
+                "ST-" + String.format("%03d", id), status, manager, STORE_OPENING_HOURS,
                 !PROTECTED_AREA_CODES.contains(areaCode));
     }
 }

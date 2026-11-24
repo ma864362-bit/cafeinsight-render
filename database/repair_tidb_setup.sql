@@ -102,7 +102,7 @@ CREATE TABLE IF NOT EXISTS STORES (
     brand_name VARCHAR(100) NOT NULL,
     base_daily_sales DECIMAL(15,2) NOT NULL DEFAULT 0,
     manager_name VARCHAR(100) NOT NULL DEFAULT '',
-    opening_hours VARCHAR(100) NOT NULL DEFAULT '09:00 ~ 21:00',
+    opening_hours VARCHAR(100) NOT NULL DEFAULT '07:00 ~ 23:00',
     status VARCHAR(50) NOT NULL DEFAULT 'OPERATING',
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -217,13 +217,15 @@ INSERT INTO STORES (user_id, area_id, store_name, store_address, area_type, bran
 SELECT u.user_id, a.area_id, x.store_name, x.store_address, x.area_type, 'Cafe Insight', 0, x.manager_name, x.opening_hours, 'OPERATING'
 FROM USERS u
 JOIN (
-    SELECT '독립문역 1호점' AS store_name, '서울특별시 종로구 통일로 247' AS store_address, 'ALLEY' AS area_type, '김민수' AS manager_name, '08:00 ~ 22:00' AS opening_hours, 'SEOUL-ALLEY-INDEPENDENCE-01' AS area_code
-    UNION ALL SELECT '망원시장점', '서울특별시 마포구 월드컵로 74', 'TRADITIONAL_MARKET', '이지현', '07:30 ~ 22:30', 'SEOUL-TRADITIONAL-MANGWON'
-    UNION ALL SELECT '강남역점', '서울특별시 강남구 강남대로 지하 396', 'DEVELOPED', '박서준', '08:00 ~ 21:00', 'SEOUL-DEVELOPED-GANGNAM'
+    SELECT '독립문역 1호점' AS store_name, '서울특별시 종로구 통일로 247' AS store_address, 'ALLEY' AS area_type, '김민수' AS manager_name, '07:00 ~ 23:00' AS opening_hours, 'SEOUL-ALLEY-INDEPENDENCE-01' AS area_code
+    UNION ALL SELECT '망원시장점', '서울특별시 마포구 월드컵로 74', 'TRADITIONAL_MARKET', '이지현', '07:00 ~ 23:00', 'SEOUL-TRADITIONAL-MANGWON'
+    UNION ALL SELECT '강남역점', '서울특별시 강남구 강남대로 지하 396', 'DEVELOPED', '박서준', '07:00 ~ 23:00', 'SEOUL-DEVELOPED-GANGNAM'
 ) x ON 1=1
 JOIN COMMERCIAL_AREAS a ON a.area_code=x.area_code
 WHERE u.user_id=(SELECT MIN(user_id) FROM USERS)
   AND NOT EXISTS (SELECT 1 FROM STORES s WHERE s.store_name=x.store_name);
+
+UPDATE STORES SET opening_hours = '07:00 ~ 23:00';
 
 INSERT INTO COMMERCIAL_AREA_SALES_AVERAGES (area_id, base_year, industry_name, average_quarterly_sales)
 SELECT a.area_id, 2025, '커피-음료', x.average_quarterly_sales
@@ -239,6 +241,6 @@ ON DUPLICATE KEY UPDATE average_quarterly_sales=VALUES(average_quarterly_sales);
 SELECT COUNT(*) AS sales_table_rows FROM SALES;
 SELECT COUNT(*) AS benchmark_rows FROM COMMERCIAL_AREA_SALES_AVERAGES;
 SELECT user_id, email FROM USERS WHERE email='manager@cafeinsight.kr';
-SELECT store_id, store_name FROM STORES ORDER BY store_id;
+SELECT store_id, store_name, opening_hours FROM STORES ORDER BY store_id;
 
 

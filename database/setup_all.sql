@@ -118,7 +118,7 @@ CREATE TABLE IF NOT EXISTS STORES (
     brand_name VARCHAR(100) NOT NULL,
     base_daily_sales DECIMAL(15,2) NOT NULL DEFAULT 0,
     manager_name VARCHAR(100) NOT NULL DEFAULT '',
-    opening_hours VARCHAR(100) NOT NULL DEFAULT '09:00 ~ 21:00',
+    opening_hours VARCHAR(100) NOT NULL DEFAULT '07:00 ~ 23:00',
     status VARCHAR(50) NOT NULL DEFAULT 'OPERATING',
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -153,7 +153,7 @@ DELIMITER ;
 CALL ensure_store_column('store_address', 'VARCHAR(255) NOT NULL DEFAULT ''''');
 CALL ensure_store_column('area_type', 'VARCHAR(50) NOT NULL DEFAULT ''ALLEY''');
 CALL ensure_store_column('manager_name', 'VARCHAR(100) NOT NULL DEFAULT ''''');
-CALL ensure_store_column('opening_hours', 'VARCHAR(100) NOT NULL DEFAULT ''09:00 ~ 21:00''');
+CALL ensure_store_column('opening_hours', 'VARCHAR(100) NOT NULL DEFAULT ''07:00 ~ 23:00''');
 CALL ensure_store_column('status', 'VARCHAR(50) NOT NULL DEFAULT ''OPERATING''');
 DROP PROCEDURE ensure_store_column;
 
@@ -373,14 +373,14 @@ FROM (
     SELECT '독립문역 1호점' AS store_name,
            '서울특별시 종로구 통일로 247' AS store_address,
            'ALLEY' AS area_type, '김민수' AS manager_name,
-           '08:00 ~ 22:00' AS opening_hours,
+           '07:00 ~ 23:00' AS opening_hours,
            'SEOUL-ALLEY-INDEPENDENCE-01' AS area_code
     UNION ALL
     SELECT '망원시장점', '서울특별시 마포구 월드컵로 74', 'TRADITIONAL_MARKET',
-           '이지현', '07:30 ~ 22:30', 'SEOUL-TRADITIONAL-MANGWON'
+           '이지현', '07:00 ~ 23:00', 'SEOUL-TRADITIONAL-MANGWON'
     UNION ALL
     SELECT '강남역점', '서울특별시 강남구 강남대로 지하 396', 'DEVELOPED',
-           '박서준', '08:00 ~ 21:00', 'SEOUL-DEVELOPED-GANGNAM'
+           '박서준', '07:00 ~ 23:00', 'SEOUL-DEVELOPED-GANGNAM'
 ) AS sample
 JOIN COMMERCIAL_AREAS area ON area.area_code = sample.area_code
 WHERE @admin_user_id IS NOT NULL
@@ -389,6 +389,8 @@ WHERE @admin_user_id IS NOT NULL
       WHERE existing.store_name = sample.store_name
         AND existing.user_id = @admin_user_id
   );
+
+UPDATE STORES SET opening_hours = '07:00 ~ 23:00';
 
 -- CSV에서 계산한 2025년 커피·음료 업종의 상권별 분기 평균을 DB에 넣습니다.
 INSERT INTO COMMERCIAL_AREA_SALES_AVERAGES
