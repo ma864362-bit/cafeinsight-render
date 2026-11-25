@@ -17,6 +17,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.core.io.ResourceLoader;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -36,6 +37,8 @@ public class DemoOrderScheduler {
     private final ResourceLoader resourceLoader;
     private final TransactionTemplate transactions;
     private final CommonCodeService commonCodes;
+    private final OrderWriteService orderWrites;
+    private final ObjectProvider<KafkaOrderPublisher> kafkaPublishers;
     @Value("${app.demo-orders.enabled:true}")
     private boolean demoOrdersEnabled;
     private final List<JsonNode> orders = new ArrayList<>();
@@ -46,12 +49,15 @@ public class DemoOrderScheduler {
     public DemoOrderScheduler(JdbcTemplate jdbc, ObjectMapper mapper,
                               ResourceLoader resourceLoader,
                               PlatformTransactionManager transactionManager,
-                              CommonCodeService commonCodes) {
+                              CommonCodeService commonCodes, OrderWriteService orderWrites,
+                              ObjectProvider<KafkaOrderPublisher> kafkaPublishers) {
         this.jdbc = jdbc;
         this.mapper = mapper;
         this.resourceLoader = resourceLoader;
         this.transactions = new TransactionTemplate(transactionManager);
         this.commonCodes = commonCodes;
+        this.orderWrites = orderWrites;
+        this.kafkaPublishers = kafkaPublishers;
         loadDemoOrders();
     }
 
@@ -107,7 +113,14 @@ public class DemoOrderScheduler {
                     .atZoneSameInstant(SEOUL).toLocalDateTime().with(java.time.LocalDate.now(SEOUL));
             if (orderedAt.isAfter(LocalDateTime.now(SEOUL))) return;
             String timeSlot = commonCodes.findTimeSlotCode(orderedAt.getHour());
-            transactions.executeWithoutResult(status -> saveOrder(order, storeId, orderedAt, timeSlot));
+            String itemsJson;
+            try { itemsJson = mapper.writeValueAsString(order.path("items")); }
+            catch (Exception exception) { throw new IllegalStateException("주문 메뉴를 읽지 못했습니다.", exception); }
+            OrderEvent event = new OrderEvent(orderId, storeId, orderedAt.toString(), timeSlot,
+                    itemsJson, order.path("totalQuantity").asInt(), order.path("totalAmount").decimalValue());
+            KafkaOrderPublisher publisher = kafkaPublishers.getIfAvailable();
+            if (publisher == null) orderWrites.save(event);
+            else publisher.publish(event);
             nextOrderIndex++;
             return;
         }
@@ -334,41 +347,6 @@ public class DemoOrderScheduler {
                     ON DUPLICATE KEY UPDATE sales_amount = sales_amount + VALUES(sales_amount)
                     """, slot.code(), entry.getValue(), slot.day().storeId(), Date.valueOf(slot.day().date()));
         }
-    }
-
-    private void saveOrder(JsonNode order, long storeId, LocalDateTime orderedAt, String timeSlot) {
-        String orderId = order.path("orderId").asText();
-        BigDecimal amount = order.path("totalAmount").decimalValue();
-        Date saleDate = Date.valueOf(orderedAt.toLocalDate());
-        try {
-            jdbc.update("""
-                    INSERT INTO SALES_ORDERS
-                      (order_id, store_id, ordered_at, time_slot, items_json,
-                       total_quantity, total_amount)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
-                    """, orderId, storeId, orderedAt, timeSlot,
-                    mapper.writeValueAsString(order.path("items")),
-                    order.path("totalQuantity").asInt(), amount);
-        } catch (Exception exception) {
-            throw new IllegalStateException("주문을 DB에 저장하지 못했습니다: " + orderId, exception);
-        }
-
-        jdbc.update("""
-                INSERT INTO SALES (store_id, sale_date, total_sales, order_count)
-                VALUES (?, ?, ?, 1)
-                ON DUPLICATE KEY UPDATE
-                    total_sales = total_sales + VALUES(total_sales),
-                    order_count = order_count + 1
-                """, storeId, saleDate, amount);
-
-        Long saleId = jdbc.queryForObject(
-                "SELECT sale_id FROM SALES WHERE store_id = ? AND sale_date = ?",
-                Long.class, storeId, saleDate);
-        jdbc.update("""
-                INSERT INTO SALES_HOURLY (sale_id, time_slot, sales_amount)
-                VALUES (?, ?, ?)
-                ON DUPLICATE KEY UPDATE sales_amount = sales_amount + VALUES(sales_amount)
-                """, saleId, timeSlot, amount);
     }
 
     // 이전에 합계만 한 번에 넣은 시연 데이터가 있으면 정확히 그 행만 초기화합니다.
