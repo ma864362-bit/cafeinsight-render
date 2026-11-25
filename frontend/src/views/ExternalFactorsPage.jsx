@@ -1,6 +1,15 @@
 import { useExternalFactorsController } from "../controllers/useExternalFactorsController";
 
 const valueText = value => value == null || value === "" ? "자료 없음" : Number(value).toLocaleString("ko-KR", {maximumFractionDigits:2});
+const forecastWeatherExplanation = forecast => {
+  const direction = forecast.direction === "HIGHER" ? "높을" : "낮을";
+  if (!forecast.weatherApplied) return `남은 시간의 날씨 예보가 없어, 오늘 주문 흐름과 평소 매출을 비교하면 평소보다 ${direction} 가능성이 있습니다.`;
+  const weather = forecast.weatherReason || "남은 시간의 날씨 예보를 확인했습니다.";
+  const effect = Number(forecast.weatherAdjustmentPercent) < 0
+    ? "날씨 때문에 남은 시간 매출을 보수적으로 보았습니다."
+    : "날씨에 따른 매출 감소 요인은 크지 않게 보았습니다.";
+  return `${weather} ${effect} 오늘 주문 흐름까지 반영하면 평소보다 ${direction} 가능성이 있습니다.`;
+};
 const indicatorSignal = item => {
   if (item.currentValue == null) return { label: "자료 확인 필요", tone: "muted" };
   if (item.name.includes("CCSI")) return Number(item.currentValue) >= 100 ? { label: "소비심리 양호", tone: "positive" } : { label: "소비심리 주의", tone: "caution" };
@@ -25,7 +34,7 @@ export default function ExternalFactorsPage() {
     {error&&<section className="panel" role="alert"><p className="external-factor-unavailable">{error}</p></section>}
     {data&&<>
       <section className="panel external-sales-context"><div className="panel-head"><div><h2>오늘 매출은 평소보다?</h2><p>전체 매장 · {forecast?.date||data.todaySales?.date} · 23:00 마감 기준</p></div><span className="support-ai-badge">조건부 전망</span></div>
-        {forecast?.ok?<><div className={"sales-direction-card " + (forecast.direction === "HIGHER" ? "is-higher" : "is-lower")}><span>평소 같은 요일과 비교</span><strong>{forecast.direction === "HIGHER" ? "높을 가능성" : "낮을 가능성"}</strong><p>{forecast.directionCertain ? "예상 범위도 평소 수준과 같은 방향입니다." : "평소 수준과 차이가 작아 방향이 달라질 수 있습니다."}</p></div><div className="sales-direction-facts"><div><strong>비교 기준</strong><span>{forecast.sampleRule} {forecast.sampleCount}일</span></div><div><strong>오늘 주문 반영</strong><span>{forecast.throughTime}까지</span></div><div><strong>예보 반영</strong><span>{forecast.weatherApplied ? "남은 영업시간 예보" : "오늘 예보 자료 없음"}</span></div></div><details className="external-factor-notice"><summary>전망 근거 보기</summary><p>{forecast.weatherBasis}</p><p>{forecast.method}</p><p>비교 날짜: {(forecast.sampleDates||[]).join(", ")}</p></details></>:<p className="external-factor-unavailable">{forecast?.message||"전망을 계산할 매출 기록이 부족합니다."}</p>}
+        {forecast?.ok?<><div className={"sales-direction-card " + (forecast.direction === "HIGHER" ? "is-higher" : "is-lower")}><span>평소 같은 요일과 비교</span><strong>{forecast.direction === "HIGHER" ? "높을 가능성" : "낮을 가능성"}</strong><p>{forecastWeatherExplanation(forecast)}</p></div><div className="sales-direction-facts"><div><strong>비교 기준</strong><span>{forecast.sampleRule} {forecast.sampleCount}일</span></div><div><strong>오늘 주문 반영</strong><span>{forecast.throughTime}까지</span></div><div><strong>예보 반영</strong><span>{forecast.weatherApplied ? "남은 영업시간 예보" : "오늘 예보 자료 없음"}</span></div></div></>:<p className="external-factor-unavailable">{forecast?.message||"전망을 계산할 매출 기록이 부족합니다."}</p>}
       </section>
       <section className="panel external-sales-context"><div className="panel-head"><div><h2>오늘 단기예보</h2><p>서울 대표 격자 · 기상청 예보</p></div></div>
         {!weather?.ok?<p className="external-factor-unavailable">{weather?.message||"단기예보 조회에 실패했습니다."}</p>:hours.length?<><div className="forecast-hour-grid">{hours.map(h=><article key={h.date+h.time}><small>{h.time.slice(0,2)}:{h.time.slice(2)}</small><strong>{h.temperatureC}°C</strong><span>{h.sky} · 강수 {h.rainProbability}%</span></article>)}</div><p className="external-factor-notice">최근 발표에 포함된 오늘 시간대 예보입니다. 관측 실황이나 하루 전체 평균을 의미하지 않습니다.</p></>:<p className="external-factor-unavailable">최근 발표에 오늘 시간대 예보가 없습니다. 주문 흐름 기준 예상만 표시합니다.</p>}

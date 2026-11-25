@@ -60,13 +60,17 @@ public class SalesForecastService {
             boolean weatherAvailable=Boolean.TRUE.equals(weather.get("ok"))&&!future.isEmpty();
             double factor=1;
             String basis="오늘 남은 영업시간 예보가 없어 매출 기록 기준으로만 추정했습니다.";
+            String weatherReason="남은 영업시간의 날씨 예보가 없습니다.";
             if(weatherAvailable) {
                 double rain=future.stream().mapToDouble(r->number(r.get("rainProbability"))).max().orElse(0);
                 var temps=future.stream().filter(r->r.get("temperatureC")!=null&&!r.get("temperatureC").toString().isBlank()).toList();
                 double temp=temps.stream().mapToDouble(r->number(r.get("temperatureC"))).average().orElse(15);
-                boolean wet=future.stream().anyMatch(r->!"없음".equals(r.get("precipitationType")));
-                if(rain>=60||wet) factor-=0.10;
-                if(temp<=5||temp>=32) factor-=0.05;
+                boolean wet=future.stream().anyMatch(r->{ Object type=r.get("precipitationType"); return type!=null&&!type.toString().isBlank()&&!"없음".equals(type); });
+                List<String> weatherSignals=new ArrayList<>();
+                if(rain>=60||wet) { factor-=0.10; weatherSignals.add("비 예보"); }
+                if(temp<=5) { factor-=0.05; weatherSignals.add("추운 기온"); }
+                else if(temp>=32) { factor-=0.05; weatherSignals.add("무더운 기온"); }
+                weatherReason=weatherSignals.isEmpty()?"비나 심한 추위·더위 예보가 없습니다.":"남은 시간에 "+String.join("과 ",weatherSignals)+"가 있습니다.";
                 basis=String.format(Locale.KOREA,"남은 시간 강수확률 최고 %.0f%%, 예보기온 평균 %.1f°C. 강수 -10%%·추위/폭염 -5%%는 검증되지 않은 운영 가정이며 남은 매출에만 적용합니다.",rain,temp);
             }
             double baseline=actual+remaining, estimate=actual+remaining*factor;
@@ -75,6 +79,7 @@ public class SalesForecastService {
             result.put("actual",Math.round(actual)); result.put("baseline",Math.round(baseline)); result.put("estimate",Math.round(estimate));
             result.put("low",Math.round(actual+remaining*factor*0.8)); result.put("high",Math.round(actual+remaining*factor*1.2));
             result.put("weatherApplied",weatherAvailable); result.put("weatherAdjustmentPercent",Math.round((factor-1)*100));
+            result.put("weatherReason",weatherReason);
             result.put("usualDaily",Math.round(daily));
             result.put("differencePercent",daily>0?Math.round((estimate/daily-1)*100):0);
             result.put("direction",estimate>=daily?"HIGHER":"LOWER");
