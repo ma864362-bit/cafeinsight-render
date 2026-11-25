@@ -1822,3 +1822,28 @@ main {
 .external-operating-item small { color:#8a968c; font-size:10px; line-height:1.5; }
 @media(max-width:720px) { .external-operating-list { grid-template-columns:1fr; } }
 .forecast-hour-grid{display:flex;gap:10px;overflow-x:auto;padding:12px 0}.forecast-hour-grid article{min-width:132px;display:flex;flex-direction:column;gap:9px;padding:14px;border:1px solid #e2ebe4;border-radius:10px}.forecast-hour-grid span{font-size:11px;color:#6c7f72}.economic-outlook-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}.economic-outlook-grid article{padding:16px;background:#f8fbf9;border-radius:12px}.economic-outlook-grid p{line-height:1.8}@media(max-width:850px){.economic-outlook-grid{grid-template-columns:1fr}}
+
+.sales-direction-card{margin:16px 0;padding:28px;border:1px solid #d9e8de;border-radius:16px;background:#f3faf5;text-align:center}
+.sales-direction-card>span{display:block;color:#557463;font-size:13px;font-weight:700}
+.sales-direction-card>strong{display:block;margin:12px 0;font-size:clamp(30px,5vw,46px);line-height:1.2;color:#257045}
+.sales-direction-card>p{margin:0;color:#587162;font-size:13px}
+.sales-direction-card.is-lower{background:#fff7f2;border-color:#efddcf}
+.sales-direction-card.is-lower>strong{color:#ac5838}
+.sales-direction-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}
+.sales-direction-facts>div{display:flex;flex-direction:column;gap:6px;padding:14px;border-radius:10px;background:#f7faf7}
+.sales-direction-facts strong{font-size:11px;color:#58715f}
+.sales-direction-facts span{font-size:13px;font-weight:700;color:#344d3c}
+.economic-signal-card{border:1px solid #e2ebe4;border-radius:14px;background:#fff!important;padding:20px!important}
+.economic-signal-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.economic-signal-heading h3{margin:0;color:#2f4938;font-size:15px}
+.economic-signal-badge{flex-shrink:0;border-radius:999px;padding:6px 9px;font-size:11px;font-weight:800;background:#eef3f0;color:#4e6757}
+.economic-signal-badge.is-positive{background:#e5f5e9;color:#257045}
+.economic-signal-badge.is-caution{background:#fff0e6;color:#a6512f}
+.economic-signal-date{display:block;margin-top:12px;color:#6a806f;font-size:11px}
+.economic-signal-value{display:block;margin-top:12px;color:#284c36;font-size:28px}
+.economic-signal-value small{font-size:12px;font-weight:500}
+.economic-signal-change{margin:5px 0 16px!important;color:#647968!important;font-size:12px!important}
+.economic-signal-result{border-top:1px solid #e8eee8;padding-top:14px}
+.economic-signal-result strong{color:#345a3f;font-size:12px}
+.economic-signal-result p{margin:7px 0 0;color:#4f6255;font-size:13px;line-height:1.75}
+@media(max-width:650px){.sales-direction-facts{grid-template-columns:1fr}.economic-signal-heading{flex-wrap:wrap}}

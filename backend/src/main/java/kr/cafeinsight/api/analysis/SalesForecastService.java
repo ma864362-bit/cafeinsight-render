@@ -75,6 +75,10 @@ public class SalesForecastService {
             result.put("actual",Math.round(actual)); result.put("baseline",Math.round(baseline)); result.put("estimate",Math.round(estimate));
             result.put("low",Math.round(actual+remaining*factor*0.8)); result.put("high",Math.round(actual+remaining*factor*1.2));
             result.put("weatherApplied",weatherAvailable); result.put("weatherAdjustmentPercent",Math.round((factor-1)*100));
+            result.put("usualDaily",Math.round(daily));
+            result.put("differencePercent",daily>0?Math.round((estimate/daily-1)*100):0);
+            result.put("direction",estimate>=daily?"HIGHER":"LOWER");
+            result.put("directionCertain",estimate>=daily?Math.round(actual+remaining*factor*0.8)>daily:Math.round(actual+remaining*factor*1.2)<daily);
             result.put("sampleCount",sample.size()); result.put("sampleDates",dates.stream().sorted().toList()); result.put("sampleRule",rule);
             result.put("method",(aggregated?"과거 주문 상세가 없어 일별 매출과 시간대별 합계를 사용합니다. 시간대 안에서는 매출이 균등하게 발생한다고 가정합니다. ":"")+"과거 같은 시각 이후 매출 평균 × 오늘 주문 속도(0.5~1.5배) + 오늘 누계. 범위는 남은 매출 ±20% 민감도이며 통계적 신뢰구간이 아닙니다.");
             result.put("weatherBasis",basis); return result;

@@ -1,7 +1,12 @@
 import { useExternalFactorsController } from "../controllers/useExternalFactorsController";
 
-const amount = value => value == null ? "—" : Number(value).toLocaleString("ko-KR", {maximumFractionDigits:0}) + "원";
 const valueText = value => value == null || value === "" ? "자료 없음" : Number(value).toLocaleString("ko-KR", {maximumFractionDigits:2});
+const indicatorSignal = item => {
+  if (item.currentValue == null) return { label: "자료 확인 필요", tone: "muted" };
+  if (item.name.includes("CCSI")) return Number(item.currentValue) >= 100 ? { label: "소비심리 양호", tone: "positive" } : { label: "소비심리 주의", tone: "caution" };
+  if (item.name.includes("커피")) return { label: "판매가격 흐름", tone: "neutral" };
+  return Number(item.currentValue) > 0 ? { label: "소비 증가", tone: "positive" } : Number(item.currentValue) < 0 ? { label: "소비 둔화", tone: "caution" } : { label: "소비 보합", tone: "neutral" };
+};
 function outlook(item) {
   if(item.currentValue == null) return item.message || "이 지표의 조회에 실패했습니다. 새로고침해 주세요.";
   const value=Number(item.currentValue), delta=item.change==null?null:Number(item.change);
@@ -10,22 +15,36 @@ function outlook(item) {
   return value>0?"실질 민간소비가 전기보다 늘었습니다. 소비 회복이 매장 주문에도 나타나는지 확인하고 인기 품목부터 발주량을 조정하세요.":value<0?"실질 민간소비가 전기보다 줄었습니다. 향후 주문 감소 가능성에 대비해 신선 재료를 나눠 발주하고 재방문 고객을 관리하세요.":"실질 민간소비가 전기와 비슷합니다. 큰 폭의 매출 증가를 전제로 재고를 늘리기보다 실제 주문 추이를 기준으로 운영하세요.";
 }
 export default function ExternalFactorsPage() {
-  const {storeId,setStoreId,stores,data,state,error,refresh}=useExternalFactorsController();
+  const {data,state,error,refresh}=useExternalFactorsController();
   const forecast=data?.forecast, weather=data?.weather, indicators=data?.economy?.indicators||[];
   const hours=weather?.todayForecasts||[];
   return <>
-    <div className="panel-head"><div><p>EXTERNAL FACTORS</p><h1>외부요인 · 매출 전망</h1><p>오늘의 예상 매출과 앞으로의 소비 흐름을 확인하세요.</p></div><button type="button" className="outline-action" onClick={refresh} disabled={state==="loading"||state==="refreshing"}>자료 새로고침</button></div>
-    <section className="panel external-factor-toolbar"><label htmlFor="forecast-store">분석 매장</label><select id="forecast-store" value={storeId} onChange={e=>setStoreId(e.target.value)}><option value="all">전체 매장</option>{stores.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select>{data?.generatedAt&&<small>조회 {new Date(data.generatedAt).toLocaleString("ko-KR")}</small>}</section>
+    <div className="panel-head"><div><p>EXTERNAL FACTORS</p><h1>외부요인 · 매출 전망</h1><p>전체 매장의 오늘 매출 방향과 앞으로의 소비 흐름을 확인하세요.</p></div><button type="button" className="outline-action" onClick={refresh} disabled={state==="loading"||state==="refreshing"}>자료 새로고침</button></div>
+    <section className="panel external-factor-toolbar"><strong>전체 매장 기준</strong>{data?.generatedAt&&<small>조회 {new Date(data.generatedAt).toLocaleString("ko-KR")}</small>}</section>
     {state==="loading"&&<section className="panel" role="status">기상청 예보와 최신 경제지표를 불러오고 있습니다.</section>}
     {error&&<section className="panel" role="alert"><p className="external-factor-unavailable">{error}</p></section>}
     {data&&<>
-      <section className="panel external-sales-context"><div className="panel-head"><div><h2>오늘 마감 예상 매출</h2><p>{forecast?.date||data.todaySales?.date} · 영업 종료 23:00 기준</p></div><span className="support-ai-badge">조건부 예상</span></div>
-        {forecast?.ok?<><div className="external-sales-values"><div><small>현재까지 매출</small><strong>{amount(forecast.actual)}</strong></div><div><small>{forecast.weatherApplied?"날씨 가정 반영 예상":"주문 흐름 기준 예상"}</small><strong>{amount(forecast.estimate)}</strong></div><div><small>주문 흐름 기준 예상</small><strong>{amount(forecast.baseline)}</strong></div></div><div className="external-impact-reading"><strong>예상 범위 {amount(forecast.low)} ~ {amount(forecast.high)}</strong><p>{forecast.weatherBasis}</p><small>{forecast.sampleRule} {forecast.sampleCount}일 · {forecast.throughTime}까지 주문 반영</small></div><details className="external-factor-notice"><summary>계산 기준 보기</summary><p>{forecast.method}</p><p>비교 날짜: {(forecast.sampleDates||[]).join(", ")}</p></details></>:<p className="external-factor-unavailable">{forecast?.message||"예상 매출 자료가 없습니다."}</p>}
+      <section className="panel external-sales-context"><div className="panel-head"><div><h2>오늘 매출은 평소보다?</h2><p>전체 매장 · {forecast?.date||data.todaySales?.date} · 23:00 마감 기준</p></div><span className="support-ai-badge">조건부 전망</span></div>
+        {forecast?.ok?<><div className={"sales-direction-card " + (forecast.direction === "HIGHER" ? "is-higher" : "is-lower")}><span>평소 같은 요일과 비교</span><strong>{forecast.direction === "HIGHER" ? "높을 가능성" : "낮을 가능성"}</strong><p>{forecast.directionCertain ? "예상 범위도 평소 수준과 같은 방향입니다." : "평소 수준과 차이가 작아 방향이 달라질 수 있습니다."}</p></div><div className="sales-direction-facts"><div><strong>비교 기준</strong><span>{forecast.sampleRule} {forecast.sampleCount}일</span></div><div><strong>오늘 주문 반영</strong><span>{forecast.throughTime}까지</span></div><div><strong>예보 반영</strong><span>{forecast.weatherApplied ? "남은 영업시간 예보" : "오늘 예보 자료 없음"}</span></div></div><details className="external-factor-notice"><summary>전망 근거 보기</summary><p>{forecast.weatherBasis}</p><p>{forecast.method}</p><p>비교 날짜: {(forecast.sampleDates||[]).join(", ")}</p></details></>:<p className="external-factor-unavailable">{forecast?.message||"전망을 계산할 매출 기록이 부족합니다."}</p>}
       </section>
       <section className="panel external-sales-context"><div className="panel-head"><div><h2>오늘 단기예보</h2><p>서울 대표 격자 · 기상청 예보</p></div></div>
         {!weather?.ok?<p className="external-factor-unavailable">{weather?.message||"단기예보 조회에 실패했습니다."}</p>:hours.length?<><div className="forecast-hour-grid">{hours.map(h=><article key={h.date+h.time}><small>{h.time.slice(0,2)}:{h.time.slice(2)}</small><strong>{h.temperatureC}°C</strong><span>{h.sky} · 강수 {h.rainProbability}%</span></article>)}</div><p className="external-factor-notice">최근 발표에 포함된 오늘 시간대 예보입니다. 관측 실황이나 하루 전체 평균을 의미하지 않습니다.</p></>:<p className="external-factor-unavailable">최근 발표에 오늘 시간대 예보가 없습니다. 주문 흐름 기준 예상만 표시합니다.</p>}
       </section>
-      <section className="panel external-operating-panel"><div className="panel-head"><div><h2>앞으로의 매출 분석</h2><p>CCSI · 커피(외식) 물가 · 실질 민간소비 전기비</p></div></div><div className="economic-outlook-grid">{indicators.map(item=><article className="external-economy-comparison" key={item.statCode+item.category}><h3>{item.name}</h3><small>{item.period||"기준시점 확인 불가"}</small><h2>{valueText(item.currentValue)} <small>{item.unit||"지수"}</small></h2><p>{item.change==null?"직전 비교값 없음":"직전 자료 대비 "+(item.change>0?"+":"")+valueText(item.change)+(item.unit==="%"?"%p":"p")}</p><p>{outlook(item)}</p>{item.previousValue!=null&&<small>{item.previousPeriodLabel} {valueText(item.previousValue)} → {item.period} {valueText(item.currentValue)}</small>}</article>)}</div>{!indicators.length&&<p className="external-factor-unavailable">{data.economy?.message||"경제지표를 조회하지 못했습니다."}</p>}<p className="external-factor-notice">월간·분기 전국 지표를 이용한 방향성 분석입니다. 이 세 지표만으로 개별 매장의 미래 매출액이나 증가율을 확정할 수 없습니다.</p></section>
+      <section className="panel external-operating-panel">
+        <div className="panel-head"><div><h2>앞으로의 매출 분석</h2><p>전국 경제지표가 보여주는 소비 흐름과 매장 운영 방향</p></div></div>
+        <div className="economic-outlook-grid">{indicators.map(item => {
+          const signal = indicatorSignal(item);
+          return <article className="economic-signal-card" key={item.statCode + item.category}>
+            <div className="economic-signal-heading"><h3>{item.name}</h3><span className={"economic-signal-badge is-" + signal.tone}>{signal.label}</span></div>
+            <small className="economic-signal-date">최신 발표 · {item.period || "기준시점 확인 불가"}</small>
+            <strong className="economic-signal-value">{valueText(item.currentValue)} <small>{item.unit || "지수"}</small></strong>
+            <p className="economic-signal-change">{item.change == null ? "직전 비교값 없음" : "직전 자료 대비 " + (item.change > 0 ? "+" : "") + valueText(item.change) + (item.unit === "%" ? "%p" : "p")}</p>
+            <div className="economic-signal-result"><strong>매출·운영 해석</strong><p>{outlook(item)}</p></div>
+          </article>;
+        })}</div>
+        {!indicators.length && <p className="external-factor-unavailable">{data.economy?.message || "경제지표를 조회하지 못했습니다."}</p>}
+        <p className="external-factor-notice">월간·분기 전국 지표를 이용한 방향성 분석입니다. 개별 매장의 미래 매출액이나 증가율을 확정하는 값은 아닙니다.</p>
+      </section>
     </>}
   </>;
 }
