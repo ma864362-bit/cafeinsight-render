@@ -1737,3 +1737,44 @@ main {
 .sales-chart-tooltip b { color: #26332b; font-weight: 700; white-space: nowrap; }
 .ai-sales-toolbar select:focus-visible, .ai-sales-form textarea:focus-visible { outline: 2px solid #5b8d73; outline-offset: 2px; }
 @media (max-width: 700px) { .ai-sales-metrics { grid-template-columns: 1fr; } .ai-sales-toolbar select { min-width: 170px; } }
+.external-factor-toolbar { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:18px; padding:16px 20px; }
+.external-factor-toolbar label { color:#344b3b; font-size:13px; font-weight:700; }
+.external-factor-toolbar select { min-width:180px; padding:9px 12px; border:1px solid #d8e3db; border-radius:8px; background:#fff; color:#25382c; font:inherit; }
+.external-factor-toolbar>span,.external-factor-toolbar>small { color:#758176; font-size:12px; }
+.external-factor-toolbar>small { margin-left:auto; }
+.external-factor-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; margin-bottom:18px; }
+.external-factor-panel { min-width:0; }
+.external-panel-heading { display:flex; justify-content:space-between; gap:12px; align-items:flex-start; }
+.external-panel-heading h2 { margin:12px 0 5px; color:#263c2d; font-size:18px; }
+.external-panel-heading p { margin:0; color:#839086; font-size:12px; }
+.external-factor-icon { display:grid; place-items:center; width:44px; height:44px; border-radius:13px; background:#eef5ef; color:#527e60; font-size:24px; font-weight:700; }
+.external-weather-current { display:flex; align-items:baseline; gap:12px; margin:22px 0 16px; }
+.external-weather-current strong { color:#2f5940; font-size:44px; line-height:1; }
+.external-weather-current span { color:#40584a; font-size:14px; font-weight:700; }
+.external-weather-current small { margin-left:auto; color:#879389; font-size:11px; }
+.external-weather-facts { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; padding:14px 0; border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
+.external-weather-facts span { display:flex; flex-direction:column; gap:6px; color:#8a968b; font-size:11px; }
+.external-weather-facts strong { color:#374d3d; font-size:14px; }
+.external-factor-panel h3 { margin:18px 0 9px; color:#526458; font-size:12px; }
+.external-forecast-list { display:flex; gap:9px; overflow-x:auto; padding:2px 0 8px; }
+.external-forecast-item { display:flex; flex:0 0 92px; flex-direction:column; gap:6px; padding:11px; border:1px solid #e4ece5; border-radius:9px; background:#fbfdfb; }
+.external-forecast-item small { color:#88958a; font-size:10px; }
+.external-forecast-item strong { color:#315940; font-size:15px; }
+.external-forecast-item span { color:#526458; font-size:11px; }
+.external-indicator-list { margin-top:16px; border-top:1px solid var(--line); }
+.external-indicator { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(80px,1fr) auto; align-items:center; gap:12px; padding:12px 2px; border-bottom:1px solid #edf1ed; }
+.external-indicator>div { display:flex; flex-direction:column; gap:4px; }
+.external-indicator strong { color:#394d3e; font-size:12px; }
+.external-indicator small,.external-indicator em { color:#8b968d; font-size:10px; font-style:normal; }
+.external-indicator>span { color:#345b41; font-size:13px; font-weight:700; }
+.external-indicator>span small { font-weight:400; }
+.external-sales-context { margin-bottom:18px; }
+.external-sales-values { display:flex; gap:42px; padding-top:4px; }
+.external-sales-values>div { display:flex; flex-direction:column; gap:7px; }
+.external-sales-values small { color:#839086; font-size:11px; }
+.external-sales-values strong { color:#315940; font-size:24px; }
+.external-insight-list { display:flex; flex-direction:column; gap:10px; margin:16px 0 0; padding-left:20px; color:#465a4b; font-size:13px; line-height:1.75; }
+.external-factor-notice,.external-factor-unavailable { margin:15px 0 0; color:#879389; font-size:11px; line-height:1.7; }
+.external-factor-unavailable { color:#a65b4d; }
+@media (max-width: 850px) { .external-factor-grid { grid-template-columns:1fr; } }
+@media (max-width: 560px) { .external-weather-facts { grid-template-columns:repeat(2,minmax(0,1fr)); } .external-weather-current { flex-wrap:wrap; } .external-weather-current small { width:100%; margin:0; } .external-indicator { grid-template-columns:1fr auto; } .external-indicator em { grid-column:1 / -1; } .external-sales-values { gap:22px; flex-wrap:wrap; } .external-sales-values strong { font-size:20px; } .external-factor-toolbar>small { width:100%; margin-left:0; } }

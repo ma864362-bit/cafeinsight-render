@@ -9,6 +9,7 @@ export function apiRequest(path, options) {
 export const cafeInsightApi = {
   alignDemoDate: () => apiRequest("/api/orders/demo-date", { method: "POST" }),
   getSales: (from, to) => apiRequest(`/api/sales?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { cache: "no-store" }),
+  getExternalFactors: (storeId = "all", refresh = false) => apiRequest(`/api/analyses/external-factors?storeId=${encodeURIComponent(storeId)}&refresh=${refresh}`, { cache: "no-store" }),
   getOrders: () => apiRequest("/api/orders", { cache: "no-store" }),
   getStores: () => apiRequest("/api/stores"),
   createStore: (payload) => apiRequest("/api/stores", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }),
