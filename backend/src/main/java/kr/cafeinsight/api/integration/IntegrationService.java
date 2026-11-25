@@ -8,6 +8,8 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -96,6 +98,155 @@ public class IntegrationService {
             return failure("ECOS", "한국은행 API에 연결하지 못했습니다. 인터넷 연결과 인증키를 확인하세요.");
         }
     }
+
+    /** Pulls the newest published observations from the BOK series used by this app. */
+    public Map<String, Object> recentCafeEconomyIndicators() {
+        if (ecosKey.isBlank()) return failure("ECOS", "BOK_ECOS_API_KEY를 백엔드 설정에 입력하세요.");
+        YearMonth now = YearMonth.now(SEOUL);
+        String monthlyFrom = now.minusMonths(36).format(DateTimeFormatter.ofPattern("yyyyMM"));
+        String monthlyTo = now.format(DateTimeFormatter.ofPattern("yyyyMM"));
+        List<Map<String, Object>> comparisons = new ArrayList<>();
+        List<SeriesSpec> monthly = List.of(
+                new SeriesSpec("소비자심리지수(CCSI)", "소비심리", "511Y002", "M", "FME", "99988"),
+                new SeriesSpec("커피(외식) 소비자물가지수", "커피·외식 물가", "901Y009", "M", "K01133", null)
+        );
+        for (SeriesSpec spec : monthly) {
+            comparisons.add(buildComparison(spec, monthlyFrom, monthlyTo));
+        }
+
+        String consumptionCode = "10122"; // Real private consumption, seasonally adjusted, quarter-on-quarter.
+        if (consumptionCode != null) {
+            String currentQuarter = String.format("%dQ%d", now.getYear(), (now.getMonthValue() - 1) / 3 + 1);
+            String quarterFrom = (now.getYear() - 5) + "Q1";
+            comparisons.add(buildComparison(
+                    new SeriesSpec("실질 민간소비(전기비)", "민간소비", "200Y102", "Q", consumptionCode, null),
+                    quarterFrom, currentQuarter));
+        }
+
+        Map<String, Object> result = new java.util.LinkedHashMap<>();
+        result.put("ok", comparisons.stream().anyMatch(item -> item.get("currentValue") != null));
+        result.put("provider", "한국은행 경제통계시스템(ECOS)");
+        result.put("indicators", comparisons);
+        result.put("count", comparisons.size());
+        result.put("fetchedAt", Instant.now().toString());
+        if (!Boolean.TRUE.equals(result.get("ok"))) result.put("message", "최신 경제지표를 가져오지 못했습니다. ECOS 인증키와 통계 항목을 확인하세요.");
+        return result;
+    }
+
+    private Map<String, Object> buildComparison(SeriesSpec spec, String from, String to) {
+        List<Map<String, String>> rows = queryEcosSeries(spec, from, to).stream()
+                .filter(row -> row.get("period") != null && !row.get("value").isBlank())
+                .sorted(java.util.Comparator.comparing(row -> row.get("period")))
+                .toList();
+        Map<String, String> prior = rows.size() >= 2 ? rows.get(rows.size() - 2) : null;
+        Map<String, String> current = rows.isEmpty() ? null : rows.get(rows.size() - 1);
+        String priorPeriod = prior == null ? null : prior.get("period");
+        String targetPeriod = current == null ? null : current.get("period");
+        Map<String, Object> result = new java.util.LinkedHashMap<>();
+        result.put("name", spec.name());
+        result.put("category", spec.category());
+        result.put("statCode", spec.statCode());
+        result.put("cycle", spec.cycle());
+        result.put("targetPeriod", targetPeriod);
+        result.put("previousPeriod", priorPeriod);
+        result.put("currentPeriod", current == null ? null : current.get("period"));
+        result.put("previousValue", prior == null ? null : prior.get("value"));
+        result.put("currentValue", current == null ? null : current.get("value"));
+        result.put("value", current == null ? null : current.get("value"));
+        result.put("unit", current != null ? current.get("unit") : prior != null ? prior.get("unit") : "");
+        result.put("change", numericChange(prior == null ? null : prior.get("value"), current == null ? null : current.get("value")));
+        result.put("period", periodLabel(targetPeriod, spec.cycle()));
+        result.put("previousPeriodLabel", periodLabel(priorPeriod, spec.cycle()));
+        if (current == null) result.put("message", "이 지표의 응답에 수치가 없습니다. 인증키·통계 항목 및 제공기관 상태를 확인하세요.");
+        return result;
+    }
+
+    private List<Map<String, String>> queryEcosSeries(SeriesSpec spec, String from, String to) {
+        try {
+            UriComponentsBuilder builder = UriComponentsBuilder.fromUriString("https://ecos.bok.or.kr/api")
+                    .pathSegment("StatisticSearch", ecosKey, "json", "kr", "1", "100",
+                            spec.statCode(), spec.cycle(), from, to, spec.itemCode1());
+            if (spec.itemCode2() != null && !spec.itemCode2().isBlank()) builder.pathSegment(spec.itemCode2());
+            URI uri = builder.build().encode().toUri();
+            HttpRequest request = HttpRequest.newBuilder(uri).timeout(TIMEOUT).GET().build();
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (response.statusCode() != 200) return List.of();
+            JsonNode rows = mapper.readTree(response.body()).path("StatisticSearch").path("row");
+            if (!rows.isArray()) return List.of();
+            List<Map<String, String>> result = new ArrayList<>();
+            for (JsonNode row : rows) {
+                result.add(Map.of(
+                        "period", row.path("TIME").asText(""),
+                        "value", row.path("DATA_VALUE").asText(""),
+                        "unit", row.path("UNIT_NAME").asText("")));
+            }
+            return result;
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            return List.of();
+        } catch (IOException | RuntimeException exception) {
+            return List.of();
+        }
+    }
+
+    private String findPrivateConsumptionItemCode() {
+        try {
+            URI uri = UriComponentsBuilder.fromUriString("https://ecos.bok.or.kr/api")
+                    .pathSegment("StatisticItemList", ecosKey, "json", "kr", "1", "1000", "200Y102")
+                    .build().encode().toUri();
+            HttpRequest request = HttpRequest.newBuilder(uri).timeout(TIMEOUT).GET().build();
+            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (response.statusCode() != 200) return null;
+            JsonNode rows = mapper.readTree(response.body()).path("StatisticItemList").path("row");
+            if (!rows.isArray()) return null;
+            for (JsonNode row : rows) {
+                String name = row.path("ITEM_NAME").asText(row.path("ITEM_NAME1").asText(""));
+                if (name.contains("민간소비")) {
+                    String code = row.path("ITEM_CODE").asText(row.path("ITEM_CODE1").asText(""));
+                    if (!code.isBlank()) return code;
+                }
+            }
+            return null;
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            return null;
+        } catch (IOException | RuntimeException exception) {
+            return null;
+        }
+    }
+
+    private static Double numericChange(String previous, String current) {
+        try { return Math.round((Double.parseDouble(current) - Double.parseDouble(previous)) * 100.0) / 100.0; }
+        catch (RuntimeException exception) { return null; }
+    }
+
+    private static String lastCompletedQuarter(YearMonth month) {
+        int quarter = (month.getMonthValue() - 1) / 3 + 1;
+        if (month.getMonthValue() % 3 != 0) quarter--;
+        int year = month.getYear();
+        if (quarter == 0) { quarter = 4; year--; }
+        return year + "Q" + quarter;
+    }
+
+    private static String previousQuarter(String quarter) {
+        int year = Integer.parseInt(quarter.substring(0, 4));
+        int number = Integer.parseInt(quarter.substring(5));
+        if (number == 1) return (year - 1) + "Q4";
+        return year + "Q" + (number - 1);
+    }
+
+    private static String periodLabel(String period, String cycle) {
+        if ("M".equals(cycle) && period != null && period.length() == 6) {
+            return period.substring(0, 4) + "년 " + Integer.parseInt(period.substring(4)) + "월";
+        }
+        if ("Q".equals(cycle) && period != null && period.length() == 6) {
+            return period.substring(0, 4) + "년 " + period.substring(5) + "분기";
+        }
+        return period == null ? "" : period;
+    }
+
+    private record SeriesSpec(String name, String category, String statCode, String cycle,
+                              String itemCode1, String itemCode2) {}
 
     public synchronized Map<String, Object> testGroq() {
         if (groqKey.isBlank()) return failure("Groq", "백엔드 .env에 GROQ_API_KEY를 입력하고 다시 실행하세요.");

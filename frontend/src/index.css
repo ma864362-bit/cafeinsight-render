@@ -1752,7 +1752,7 @@ main {
 .external-weather-current strong { color:#2f5940; font-size:44px; line-height:1; }
 .external-weather-current span { color:#40584a; font-size:14px; font-weight:700; }
 .external-weather-current small { margin-left:auto; color:#879389; font-size:11px; }
-.external-weather-facts { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; padding:14px 0; border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
+.external-weather-facts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; padding:14px 0; border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
 .external-weather-facts span { display:flex; flex-direction:column; gap:6px; color:#8a968b; font-size:11px; }
 .external-weather-facts strong { color:#374d3d; font-size:14px; }
 .external-factor-panel h3 { margin:18px 0 9px; color:#526458; font-size:12px; }
@@ -1778,3 +1778,47 @@ main {
 .external-factor-unavailable { color:#a65b4d; }
 @media (max-width: 850px) { .external-factor-grid { grid-template-columns:1fr; } }
 @media (max-width: 560px) { .external-weather-facts { grid-template-columns:repeat(2,minmax(0,1fr)); } .external-weather-current { flex-wrap:wrap; } .external-weather-current small { width:100%; margin:0; } .external-indicator { grid-template-columns:1fr auto; } .external-indicator em { grid-column:1 / -1; } .external-sales-values { gap:22px; flex-wrap:wrap; } .external-sales-values strong { font-size:20px; } .external-factor-toolbar>small { width:100%; margin-left:0; } }
+
+.external-indicator-caption { margin:16px 0 0; color:#738176; font-size:11px; line-height:1.6; }
+.external-factor-note-panel { display:flex; align-items:flex-start; gap:14px; margin-top:18px; padding:18px 20px; border-color:#e2ebe3; background:#f8fbf8; }
+.external-factor-note-panel>strong { flex:0 0 auto; color:#315e48; font-size:12px; }
+.external-factor-note-panel>p { margin:0; color:#68766b; font-size:12px; line-height:1.7; }
+@media(max-width:560px) { .external-factor-note-panel { flex-direction:column; gap:7px; } }
+
+.external-impact-grid { align-items:stretch; }
+.external-impact-reading { margin-top:18px; padding:14px 15px; border:1px solid #e0ebe2; border-radius:9px; background:#f6faf7; }
+.external-impact-reading>strong { color:#315e48; font-size:12px; }
+.external-impact-reading>p { margin:7px 0 0; color:#53665a; font-size:12px; line-height:1.75; }
+.external-indicator-analysis { grid-template-columns:minmax(0,1fr) auto; align-items:start; }
+.external-indicator-analysis>div>p { margin:6px 0 0; color:#6e7e72; font-size:11px; line-height:1.65; }
+.external-indicator-analysis>span { white-space:nowrap; }
+@media(max-width:560px) { .external-indicator-analysis { grid-template-columns:1fr; } .external-indicator-analysis>span { grid-row:1; } }
+.external-weather-facts-history { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.external-weather-match-list,.external-economy-comparison-list { margin-top:14px; border-top:1px solid var(--line); }
+.external-weather-match,.external-economy-comparison { padding:13px 2px; border-bottom:1px solid #edf1ed; }
+.external-weather-match { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+.external-weather-match>div,.external-weather-match>span { display:flex; flex-direction:column; gap:5px; }
+.external-weather-match strong,.external-economy-comparison strong { color:#394d3e; font-size:12px; }
+.external-weather-match small,.external-economy-comparison small { color:#89958b; font-size:10px; }
+.external-weather-match>span { color:#315940; font-size:12px; font-weight:700; text-align:right; white-space:nowrap; }
+.external-impact-reading>small { display:block; margin-top:9px; color:#708073; font-size:10px; }
+.external-economy-comparison-head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+.external-economy-comparison-head>div { display:flex; flex-direction:column; gap:5px; }
+.external-economy-comparison-head>span { color:#758176; font-size:12px; font-weight:800; white-space:nowrap; }
+.external-economy-comparison-head>span.is-up { color:#2d8051; }
+.external-economy-comparison-head>span.is-down { color:#b3544c; }
+.external-economy-values { display:flex; align-items:center; gap:12px; margin-top:12px; }
+.external-economy-values span { display:flex; flex-direction:column; gap:4px; color:#385540; font-size:13px; font-weight:700; }
+.external-economy-values i { color:#a0aaa2; font-size:12px; font-style:normal; }
+.external-economy-comparison>p { margin:9px 0 0; color:#6e7e72; font-size:11px; line-height:1.65; }
+@media(max-width:560px) { .external-weather-facts-history { grid-template-columns:repeat(2,minmax(0,1fr)); } .external-weather-match { align-items:flex-start; } .external-weather-match>div { min-width:0; } }
+.external-operating-panel { margin: 18px 0; }
+.external-operating-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:16px; }
+.external-operating-item { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:start; gap:12px; padding:15px; border:1px solid #e4ebe5; border-radius:11px; background:#fbfdfb; }
+.external-operating-item>span { padding:5px 8px; border-radius:999px; background:#edf5ef; color:#477052; font-size:10px; font-weight:800; white-space:nowrap; }
+.external-operating-item>div { min-width:0; }
+.external-operating-item strong { color:#354b3b; font-size:13px; }
+.external-operating-item p { margin:7px 0; color:#627167; font-size:12px; line-height:1.7; }
+.external-operating-item small { color:#8a968c; font-size:10px; line-height:1.5; }
+@media(max-width:720px) { .external-operating-list { grid-template-columns:1fr; } }
+.forecast-hour-grid{display:flex;gap:10px;overflow-x:auto;padding:12px 0}.forecast-hour-grid article{min-width:132px;display:flex;flex-direction:column;gap:9px;padding:14px;border:1px solid #e2ebe4;border-radius:10px}.forecast-hour-grid span{font-size:11px;color:#6c7f72}.economic-outlook-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}.economic-outlook-grid article{padding:16px;background:#f8fbf9;border-radius:12px}.economic-outlook-grid p{line-height:1.8}@media(max-width:850px){.economic-outlook-grid{grid-template-columns:1fr}}

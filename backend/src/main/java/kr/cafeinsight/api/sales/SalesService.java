@@ -25,6 +25,50 @@ public class SalesService {
         this.jdbc = jdbc;
     }
 
+    /** Sales orders accumulated through the same clock time on each date. */
+    public List<Map<String, Object>> findOrderTotalsByDate(LocalDate from, LocalDate to,
+                                                            java.time.LocalTime cutoff, String storeId) {
+        long days = ChronoUnit.DAYS.between(from, to) + 1;
+        if (from.isAfter(to) || days > 366) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "주문 이력 조회 기간은 1일부터 366일까지 선택할 수 있습니다.");
+        }
+        String sql = """
+                SELECT DATE(o.ordered_at) AS sale_date,
+                       SUM(o.total_amount) AS total_sales,
+                       COUNT(*) AS order_count
+                FROM SALES_ORDERS o
+                JOIN STORES s ON s.store_id = o.store_id
+                WHERE s.status <> 'DELETED'
+                  AND DATE(o.ordered_at) BETWEEN ? AND ?
+                  AND TIME(o.ordered_at) <= ?
+                %s
+                GROUP BY DATE(o.ordered_at)
+                ORDER BY DATE(o.ordered_at)
+                """;
+        java.sql.Time time = java.sql.Time.valueOf(cutoff);
+        if (storeId == null || storeId.isBlank() || "all".equalsIgnoreCase(storeId)) {
+            return jdbc.query(String.format(sql, ""), (rs, rowNum) -> {
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("date", rs.getDate("sale_date").toLocalDate().toString());
+                row.put("sales", asDecimal(rs.getObject("total_sales")));
+                row.put("orderCount", rs.getLong("order_count"));
+                return row;
+            }, Date.valueOf(from), Date.valueOf(to), time);
+        }
+        long selectedId;
+        try { selectedId = Long.parseLong(storeId); }
+        catch (NumberFormatException exception) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "매장 번호가 올바르지 않습니다.");
+        }
+        return jdbc.query(String.format(sql, "AND o.store_id = ?"), (rs, rowNum) -> {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("date", rs.getDate("sale_date").toLocalDate().toString());
+            row.put("sales", asDecimal(rs.getObject("total_sales")));
+            row.put("orderCount", rs.getLong("order_count"));
+            return row;
+        }, Date.valueOf(from), Date.valueOf(to), time, selectedId);
+    }
+
     public Map<String, Object> findSummary(LocalDate from, LocalDate to) {
         long dayCount = ChronoUnit.DAYS.between(from, to) + 1;
         if (from.isAfter(to) || dayCount > 366) {

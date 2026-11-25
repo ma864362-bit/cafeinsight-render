@@ -1,10 +1,11 @@
+import ExternalFactorsPage from "./views/ExternalFactorsPage";
 import { useEffect, useRef, useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { cafeInsightApi } from "./models/cafeInsightApi";
 import { ensureDemoVisitDate, useSalesController } from "./controllers/useSalesController";
 import { useNotificationController } from "./controllers/useNotificationController";
 import { useAiSalesController } from "./controllers/useAiSalesController";
-import { useExternalFactorsController } from "./controllers/useExternalFactorsController";
+
 
 // 왼쪽 메뉴: 화면 이름, 실제 화면 키, 아이콘 순서로 적습니다.
 const menuItems = [
@@ -720,72 +721,7 @@ function DashboardExtras({ notifications, unreadCount, onRead, goTo }) {
  const recent=notifications.slice(0,3);const unread=unreadCount;
  return <div className="detail-grid dashboard-extras"><StoreMap selected={null} onSelect={()=>goTo("stores")}/><section className="panel"><div className="panel-head"><div><h2>최근 알림 {unread>0&&<span className="notice-count-inline">{unread}</span>}</h2><p>새로운 매출 및 매장 소식</p></div><button className="text-action" type="button" onClick={()=>goTo("notifications")}>전체 보기 →</button></div><div className="notification-list">{recent.map(n=><button type="button" className={`notification-item ${n.read?"is-read":""}`} key={n.id} onClick={()=>onRead(n.id)}><span className="notice-dot"/ ><span><strong>{n.title}</strong><small>{n.detail}</small><em>{n.time}</em></span></button>)}</div></section></div>;
 }
-function FactorsPage() {
-  const { storeId, setStoreId, stores, data, state, error, refresh } = useExternalFactorsController();
-  const { data: salesData, state: salesState } = useSalesData("하루");
-  const selectedStore = stores.find(store => String(store.id) === storeId);
-  const selectedSales = storeId === "all"
-    ? { totalSales: salesData?.totalSales, orderCount: salesData?.orderCount }
-    : salesData?.stores?.find(store => String(store.id) === storeId);
-  const weather = data?.weather;
-  const economy = data?.economy;
-  const forecasts = weather?.forecasts ?? [];
-  const indicators = economy?.indicators ?? [];
-  const insights = data?.insights ?? [];
-  const formatForecastTime = item => `${item.date?.slice(4, 6)}/${item.date?.slice(6, 8)} ${item.time?.slice(0, 2)}:${item.time?.slice(2, 4)}`;
-
-  return <>
-    <PageTitle label="EXTERNAL FACTORS" title="외부요인 분석" description="기상청 예보와 한국은행 경제지표를 오늘 매출과 함께 확인합니다.">
-      <button type="button" className="outline-action" onClick={refresh} disabled={state === "loading" || state === "refreshing"}>
-        {state === "refreshing" ? "자료 갱신 중..." : "자료 새로고침"}
-      </button>
-    </PageTitle>
-    <section className="panel external-factor-toolbar">
-      <label htmlFor="external-factor-store">분석 매장</label>
-      <select id="external-factor-store" value={storeId} onChange={event => setStoreId(event.target.value)}>
-        <option value="all">전체 매장</option>
-        {stores.map(store => <option key={store.id} value={store.id}>{store.name}</option>)}
-      </select>
-      <span>{selectedStore?.region || "매장 주변 지역"}</span>
-      {data?.generatedAt && <small>자료 확인 시각 {new Date(data.generatedAt).toLocaleString("ko-KR")}</small>}
-    </section>
-    {state === "loading" && <section className="panel"><p className="ai-sales-message" role="status">기상청·한국은행 자료를 불러오는 중입니다.</p></section>}
-    {state === "error" && <section className="panel"><p className="ai-sales-message is-error" role="alert">{error}</p><p className="page-note">백엔드 서버와 KMA_SERVICE_KEY, BOK_ECOS_API_KEY 설정을 확인하세요.</p></section>}
-    {data && <>
-      <div className="external-factor-grid">
-        <section className="panel external-factor-panel">
-          <div className="external-panel-heading"><div><span className="status-pill">{weather?.ok ? "기상청 연결" : "기상청 자료 없음"}</span><h2>서울 단기예보</h2><p>{weather?.grid?.label || "기상청 격자 예보"} · 발표 {weather?.baseDate || "—"} {weather?.baseTime || ""}{weather?.fetchedAt ? ` · 조회 ${new Date(weather.fetchedAt).toLocaleTimeString("ko-KR")}` : ""}</p></div><span className="external-factor-icon">☁</span></div>
-          {!weather?.ok && <p className="external-factor-unavailable" role="status">{weather?.message || "기상 자료를 불러오지 못했습니다."}</p>}
-          {weather?.ok && <>
-            {forecasts[0] && <div className="external-weather-current"><strong>{forecasts[0].temperatureC || "—"}°</strong><span>{forecasts[0].sky} · {forecasts[0].precipitationType}</span><small>첫 예보 {formatForecastTime(forecasts[0])}</small></div>}
-            <div className="external-weather-facts"><span>강수 확률 <strong>{forecasts[0]?.rainProbability || "—"}%</strong></span><span>강수량 <strong>{forecasts[0]?.precipitationMm || "—"}</strong></span><span>습도 <strong>{forecasts[0]?.humidity || "—"}%</strong></span><span>풍속 <strong>{forecasts[0]?.windSpeed || "—"} m/s</strong></span></div>
-            <h3>다음 예보 시간</h3>
-            <div className="external-forecast-list">{forecasts.map(item => <div className="external-forecast-item" key={`${item.date}-${item.time}`}><small>{formatForecastTime(item)}</small><strong>{item.temperatureC || "—"}°C</strong><span>{item.sky}</span><small>비 {item.rainProbability || "—"}%</small></div>)}</div>
-          </>}
-        </section>
-        <section className="panel external-factor-panel">
-          <div className="external-panel-heading"><div><span className="status-pill">{economy?.ok ? "한국은행 연결" : "경제지표 자료 없음"}</span><h2>경제지표</h2><p>ECOS 주요 경제지표 조회 결과{economy?.fetchedAt ? ` · 조회 ${new Date(economy.fetchedAt).toLocaleTimeString("ko-KR")}` : ""}</p></div><span className="external-factor-icon">₩</span></div>
-          {!economy?.ok && <p className="external-factor-unavailable" role="status">{economy?.message || "한국은행 지표를 불러오지 못했습니다."}</p>}
-          {economy?.ok && <>
-            <div className="external-indicator-list">{indicators.map((item, index) => <article className="external-indicator" key={`${item.name}-${index}`}><div><strong>{item.name}</strong><small>{item.category}</small></div><span>{item.value} <small>{item.unit}</small></span><em>{item.period}</em></article>)}</div>
-            {!indicators.length && <p className="external-factor-unavailable">조회된 경제지표가 없습니다.</p>}
-          </>}
-        </section>
-      </div>
-      <section className="panel external-factor-panel external-sales-context">
-        <div className="panel-head"><div><h2>{storeId === "all" ? "오늘 전체 매출" : `${selectedStore?.name || "선택 매장"} 오늘 매출`}</h2><p>외부 자료와 매출을 나란히 확인합니다. 이 화면은 인과관계를 단정하지 않습니다.</p></div><span className="support-ai-badge">DB · {salesData?.to || "오늘"}</span></div>
-        {salesState === "loading" && <p className="ai-sales-message" role="status">오늘 매출을 불러오는 중입니다.</p>}
-        {salesState === "error" && <p className="ai-sales-message is-error" role="alert">오늘 매출을 불러오지 못했습니다.</p>}
-        {salesState === "ready" && <div className="external-sales-values"><div><small>오늘 매출</small><strong>{won(selectedSales?.totalSales || 0)}</strong></div><div><small>주문 건수</small><strong>{Number(selectedSales?.orderCount || 0).toLocaleString("ko-KR")}건</strong></div></div>}
-      </section>
-      <section className="panel external-factor-panel">
-        <div className="panel-head"><div><h2>확인된 자료를 바탕으로 볼 점</h2><p>운영 점검용 참고이며 매출 원인 분석이나 예측값은 아닙니다.</p></div></div>
-        <ul className="external-insight-list">{insights.map((item, index) => <li key={index}>{item}</li>)}</ul>
-        <p className="external-factor-notice">{data.notice}</p>
-      </section>
-    </>}
-  </>;
-}
+function FactorsPage() { return <ExternalFactorsPage />; }
 function AiPage() {
   const {
     data, state, storeId, selectStore, question, setQuestion, analysis,
