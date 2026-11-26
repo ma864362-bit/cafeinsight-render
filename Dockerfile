@@ -11,9 +11,10 @@ RUN npm run build
 FROM maven:3.9-eclipse-temurin-25-alpine AS backend-build
 WORKDIR /app
 COPY backend/pom.xml ./pom.xml
+RUN mvn -B -ntp -DskipTests dependency:go-offline
 COPY backend/src ./src
 COPY --from=frontend-build /app/frontend/dist/ ./src/main/resources/static/
-RUN mvn -B -DskipTests package
+RUN mvn -B -ntp -o -DskipTests package
 
 FROM eclipse-temurin:25-jre
 WORKDIR /app
