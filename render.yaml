@@ -35,3 +35,16 @@ services:
         value: qwen/qwen3.8-27b
       - key: VITE_KAKAO_MAP_KEY
         sync: false
+      - key: REDIS_ENABLED
+        value: "true"
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: cafeinsight-cache
+          property: connectionString
+  - type: keyvalue
+    name: cafeinsight-cache
+    plan: free
+    region: singapore
+    ipAllowList: []
+    maxmemoryPolicy: allkeys-lru

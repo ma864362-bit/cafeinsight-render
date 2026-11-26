@@ -36,18 +36,21 @@ public class ExternalFactorsService {
     private final StoreService storesService;
     private final SalesService salesService;
     private final SalesForecastService forecasts;
+    private final ExternalDataCache externalCache;
     private volatile Map<String, Object> cachedWeather;
     private volatile Instant weatherCachedAt = Instant.EPOCH;
     private volatile Map<String, Object> cachedEconomy;
     private volatile Instant economyCachedAt = Instant.EPOCH;
 
     public ExternalFactorsService(WeatherService weatherService, IntegrationService integrations,
-                                  StoreService storesService, SalesService salesService, SalesForecastService forecasts) {
+                                  StoreService storesService, SalesService salesService, SalesForecastService forecasts,
+                                  ExternalDataCache externalCache) {
         this.weatherService = weatherService;
         this.integrations = integrations;
         this.storesService = storesService;
         this.salesService = salesService;
         this.forecasts = forecasts;
+        this.externalCache = externalCache;
     }
 
     public Map<String, Object> analyze(String storeId, boolean forceRefresh) {
@@ -92,17 +95,31 @@ public class ExternalFactorsService {
     }
 
     private Map<String, Object> currentWeather(boolean forceRefresh) {
-        if (!forceRefresh && cachedWeather != null && Boolean.TRUE.equals(cachedWeather.get("ok")) && Duration.between(weatherCachedAt, Instant.now()).compareTo(WEATHER_CACHE_TTL) < 0) {
+        String weatherKey = ExternalDataCache.weatherKey();
+        if (!forceRefresh) {
+            Map<String, Object> shared = externalCache.get(weatherKey);
+            if (shared != null && Boolean.TRUE.equals(shared.get("ok"))) return shared;
+        }
+        if (!forceRefresh && cachedWeather != null && Boolean.TRUE.equals(cachedWeather.get("ok"))
+                && weatherCachedAt.atZone(SEOUL).toLocalDate().equals(LocalDate.now(SEOUL))
+                && Duration.between(weatherCachedAt, Instant.now()).compareTo(WEATHER_CACHE_TTL) < 0) {
             return cachedWeather;
         }
         synchronized (this) {
-            if (!forceRefresh && cachedWeather != null && Boolean.TRUE.equals(cachedWeather.get("ok")) && Duration.between(weatherCachedAt, Instant.now()).compareTo(WEATHER_CACHE_TTL) < 0) return cachedWeather;
+            if (!forceRefresh) {
+                Map<String, Object> shared = externalCache.get(weatherKey);
+                if (shared != null && Boolean.TRUE.equals(shared.get("ok"))) return shared;
+            }
+            if (!forceRefresh && cachedWeather != null && Boolean.TRUE.equals(cachedWeather.get("ok"))
+                    && weatherCachedAt.atZone(SEOUL).toLocalDate().equals(LocalDate.now(SEOUL))
+                    && Duration.between(weatherCachedAt, Instant.now()).compareTo(WEATHER_CACHE_TTL) < 0) return cachedWeather;
             try {
                 Map<String, Object> response = weatherService.testForecast(60, 127);
                 Map<String, Object> normalized = normalizeWeather(response);
                 normalized.put("fetchedAt", Instant.now().toString());
                 cachedWeather = normalized;
                 weatherCachedAt = Instant.now();
+                externalCache.put(weatherKey, normalized, WEATHER_CACHE_TTL);
             } catch (RuntimeException exception) {
                 cachedWeather = Map.of("ok", false, "provider", "기상청 단기예보", "message", safeMessage(exception));
                 weatherCachedAt = Instant.now();
@@ -112,9 +129,17 @@ public class ExternalFactorsService {
     }
 
     private Map<String, Object> currentEconomy(boolean forceRefresh) {
+        if (!forceRefresh) {
+            Map<String, Object> shared = externalCache.get(ExternalDataCache.ECONOMY_KEY);
+            if (shared != null && Boolean.TRUE.equals(shared.get("ok"))) return shared;
+        }
         if (!forceRefresh && cachedEconomy != null && Boolean.TRUE.equals(cachedEconomy.get("ok"))
                 && Duration.between(economyCachedAt, Instant.now()).compareTo(ECONOMY_CACHE_TTL) < 0) return cachedEconomy;
         synchronized (this) {
+            if (!forceRefresh) {
+                Map<String, Object> shared = externalCache.get(ExternalDataCache.ECONOMY_KEY);
+                if (shared != null && Boolean.TRUE.equals(shared.get("ok"))) return shared;
+            }
             if (!forceRefresh && cachedEconomy != null && Boolean.TRUE.equals(cachedEconomy.get("ok"))
                     && Duration.between(economyCachedAt, Instant.now()).compareTo(ECONOMY_CACHE_TTL) < 0) return cachedEconomy;
             Map<String, Object> response = integrations.recentCafeEconomyIndicators();
@@ -130,6 +155,7 @@ public class ExternalFactorsService {
                     response.getOrDefault("message", "한국은행 경제지표를 불러오지 못했습니다."));
             cachedEconomy = normalized;
             economyCachedAt = Instant.now();
+            externalCache.put(ExternalDataCache.ECONOMY_KEY, normalized, ECONOMY_CACHE_TTL);
             return cachedEconomy;
         }
     }

@@ -29,6 +29,14 @@ TiDB Starter는 MySQL과 호환되지만 저장 프로시저를 지원하지 않
 
 Render 무료 웹 서비스는 15분간 요청이 없으면 잠들고, 다시 접속할 때 약 1분이 걸릴 수 있습니다.
 
+## Redis 캐시
+
+- 외부요인 분석에서 기상청 예보는 15분, 한국은행 경제지표는 6시간 Redis에 보관합니다. 매출과 주문의 원본은 계속 TiDB에 저장합니다.
+- `render.yaml`은 Singapore 지역에 무료 Render Key Value 인스턴스 `cafeinsight-cache`를 만들고 내부 주소를 웹 서비스의 `REDIS_URL`에 연결합니다. Blueprint를 동기화하고 배포해야 실제 사이트에 적용됩니다. 같은 Render 워크스페이스에 이미 무료 Key Value가 있다면 무료 인스턴스는 하나만 만들 수 있으므로 기존 인스턴스를 연결하세요.
+- 배포 후 `/api/cache/status`에서 `enabled: true`, `connected: true`를 확인합니다. 외부요인 분석을 한 번 열고 다시 조회하면 성공한 자료에 해당하는 `weatherCached` 또는 `economyCached`가 `true`가 됩니다. 외부 API가 실패하면 실패 응답은 캐시하지 않습니다.
+- Redis가 일시적으로 끊기면 기존 메모리 캐시 또는 외부 API 요청으로 분석 페이지가 계속 동작합니다. 무료 Key Value의 내용은 재시작 시 사라질 수 있으며 다음 분석 요청에서 다시 채웁니다.
+- 로컬에서는 Docker Desktop을 실행한 뒤 이 폴더에서 `docker compose -f redis-compose.yml up -d`를 실행합니다. Eclipse 프로젝트의 `.env`에 `REDIS_ENABLED=true`와 `REDIS_URL=redis://localhost:6379`를 넣고 Spring Boot를 다시 시작하세요. Redis를 쓰지 않을 때는 `REDIS_ENABLED=false`로 둡니다.
+
 ## 한 시간 매출 알림
 
 - 07:00~23:00 주문을 사용합니다. 첫 알림은 09:00에 08:00~09:00과 07:00~08:00의 매출을 비교해 생성합니다.
