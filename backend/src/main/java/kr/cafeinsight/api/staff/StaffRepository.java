@@ -2,9 +2,9 @@ package kr.cafeinsight.api.staff;
 
 import java.math.BigDecimal;
 import java.sql.Date;
-import java.sql.Timestamp;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -13,6 +13,7 @@ import org.springframework.stereotype.Repository;
 /** Reads only the store ID taken from the authenticated employee session. */
 @Repository
 public class StaffRepository {
+    private static final DateTimeFormatter SQL_DATETIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     public record Store(long id, String name, String address, String manager, String hours) {}
     public record Totals(BigDecimal sales, long orders) {}
     public record Daily(LocalDate date, BigDecimal sales, long orders) {}
@@ -59,19 +60,20 @@ public class StaffRepository {
                 GROUP BY HOUR(ordered_at) ORDER BY sale_hour
                 """, (rs, row) -> new Hourly(rs.getInt("sale_hour"),
                 rs.getBigDecimal("total_sales"), rs.getLong("order_count")),
-                storeId, Timestamp.valueOf(date.atStartOfDay()), Timestamp.valueOf(now));
+                storeId, date.atStartOfDay().format(SQL_DATETIME), now.format(SQL_DATETIME));
     }
 
     public List<Order> recentOrders(long storeId, LocalDate date, LocalDateTime now) {
         return jdbc.query("""
-                SELECT order_id, ordered_at, total_amount, total_quantity, items_json
+                SELECT order_id, DATE_FORMAT(ordered_at, '%Y-%m-%d %H:%i:%s') AS ordered_at_text,
+                       total_amount, total_quantity, items_json
                 FROM SALES_ORDERS
                 WHERE store_id = ? AND ordered_at >= ? AND ordered_at <= ?
                 ORDER BY ordered_at DESC LIMIT 12
                 """, (rs, row) -> new Order(rs.getString("order_id"),
-                rs.getTimestamp("ordered_at").toLocalDateTime(),
+                LocalDateTime.parse(rs.getString("ordered_at_text").replace(' ', 'T')),
                 rs.getBigDecimal("total_amount"), rs.getInt("total_quantity"),
-                rs.getObject("items_json")), storeId, Timestamp.valueOf(date.atStartOfDay()),
-                Timestamp.valueOf(now));
+                rs.getObject("items_json")), storeId, date.atStartOfDay().format(SQL_DATETIME),
+                now.format(SQL_DATETIME));
     }
 }

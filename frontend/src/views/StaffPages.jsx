@@ -58,7 +58,7 @@ export function StaffDashboardPage({ data, loading, error, period, onNavigate })
 function StaffOrderList({ orders }) {
   if (!orders.length) return <p className="staff-state">오늘 들어온 주문이 없습니다.</p>;
   return <div className="staff-order-list">{orders.map(order => <div key={order.id} className="staff-order-row">
-    <div><strong>{order.menu}</strong><small>{new Date(order.orderedAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })} · {order.quantity}개</small></div>
+    <div><strong>{order.menu}</strong><small>{new Date(order.orderedAt).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit" })} · {order.quantity}개</small></div>
     <b>{won(order.amount)}</b>
   </div>)}</div>;
 }
