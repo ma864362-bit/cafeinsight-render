@@ -177,6 +177,19 @@ CREATE TABLE IF NOT EXISTS COMMERCIAL_AREA_SALES_AVERAGES (
     UNIQUE (area_id, base_year, industry_name)
 );
 
+CREATE TABLE IF NOT EXISTS DAILY_AI_SALES_QUESTIONS (
+    question_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    analysis_date DATE NOT NULL,
+    store_key VARCHAR(50) NOT NULL,
+    question_number INT NOT NULL,
+    question TEXT NOT NULL,
+    answer LONGTEXT NOT NULL,
+    model VARCHAR(100) NOT NULL,
+    asked_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_daily_ai_question_number (analysis_date, store_key, question_number),
+    INDEX idx_daily_ai_question_recent (analysis_date, store_key, question_id)
+);
+
 CREATE TABLE IF NOT EXISTS DAILY_AI_SALES_ANALYSES (
     analysis_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     analysis_date DATE NOT NULL,

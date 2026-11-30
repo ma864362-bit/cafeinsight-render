@@ -3,10 +3,10 @@ import { cafeInsightApi } from "../models/cafeInsightApi";
 import { useSalesController } from "./useSalesController";
 
 async function requestAiAnalysis(storeId, question) {
-  const response = await cafeInsightApi.analyzeSales({ storeId, days: 1, question });
+  const response = await cafeInsightApi.askDailySalesQuestion(storeId, question);
   const result = await response.json().catch(() => null);
   if (!response.ok || !result?.ok) throw new Error(result?.message || "AI 분석을 받지 못했습니다.");
-  return result;
+  return result.item;
 }
 
 async function requestDailyAnalysis(storeId) {
@@ -25,6 +25,7 @@ export function useAiSalesController() {
   const [followUpAnswers, setFollowUpAnswers] = useState([]);
   const [followUpError, setFollowUpError] = useState("");
   const [followUpBusy, setFollowUpBusy] = useState(false);
+  const [followUpLoading, setFollowUpLoading] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const selectionRef = useRef(storeId);
@@ -49,22 +50,39 @@ export function useAiSalesController() {
     setFollowUpBusy(false);
   }, [storeId]);
 
+  useEffect(() => {
+    if (state !== "ready" || !data?.to) return undefined;
+    let active = true;
+    const requestedSelection = storeId;
+    setFollowUpAnswers([]);
+    setFollowUpLoading(true);
+    setFollowUpError("");
+    cafeInsightApi.getDailySalesQuestions(requestedSelection)
+      .then(async response => {
+        const result = await response.json().catch(() => null);
+        if (!response.ok || !result?.ok) throw new Error(result?.message || "추가 질문 기록을 불러오지 못했습니다.");
+        if (active && selectionRef.current === requestedSelection) setFollowUpAnswers(result.items);
+      })
+      .catch(cause => {
+        if (active && selectionRef.current === requestedSelection) setFollowUpError(cause.message);
+      })
+      .finally(() => {
+        if (active && selectionRef.current === requestedSelection) setFollowUpLoading(false);
+      });
+    return () => { active = false; };
+  }, [state, storeId, data?.to]);
+
   async function askFollowUp(event) {
     event.preventDefault();
     const askedQuestion = question.trim();
-    if (!askedQuestion || busy || followUpBusy || state !== "ready" || orderCount === 0) return;
+    if (!askedQuestion || busy || followUpBusy || followUpLoading || state !== "ready" || orderCount === 0) return;
     const requestedSelection = storeId;
     setFollowUpBusy(true);
     setFollowUpError("");
     try {
       const result = await requestAiAnalysis(requestedSelection, askedQuestion);
       if (selectionRef.current === requestedSelection) {
-        setFollowUpAnswers(items => [{
-          question: askedQuestion,
-          answer: result.answer,
-          model: result.model,
-          time: new Date().toLocaleString("ko-KR"),
-        }, ...items]);
+        setFollowUpAnswers(items => [result, ...items]);
         setQuestion("");
       }
     } catch (cause) {
@@ -101,7 +119,7 @@ export function useAiSalesController() {
 
   return {
     data, state, storeId, selectStore, question, setQuestion, analysis,
-    followUpAnswers, followUpError, followUpBusy, error, busy,
+    followUpAnswers, followUpError, followUpBusy, followUpLoading, error, busy,
     stores, selected, orderCount, askFollowUp,
   };
 }

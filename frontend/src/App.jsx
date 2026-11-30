@@ -725,7 +725,7 @@ function FactorsPage() { return <ExternalFactorsPage />; }
 function AiPage() {
   const {
     data, state, storeId, selectStore, question, setQuestion, analysis,
-    followUpAnswers, followUpError, followUpBusy, error, busy,
+    followUpAnswers, followUpError, followUpBusy, followUpLoading, error, busy,
     stores, selected, orderCount, askFollowUp,
   } = useAiSalesController();
 
@@ -748,15 +748,15 @@ function AiPage() {
       {analysis && <div className="ai-sales-answer ai-sales-today-answer" aria-live="polite"><div><strong>오늘의 AI 매출 분석</strong><small>{analysis.time} · {analysis.model}</small></div><p>{analysis.answer}</p></div>}
     </section>
     <section className="panel ai-sales-panel">
-      <div className="panel-head"><div><h2>추가 질문</h2><p>오늘 매출 분석은 유지하고, 최신 질문과 답변을 맨 위에 표시합니다.</p></div><span className="support-ai-badge">Groq AI</span></div>
+      <div className="panel-head"><div><h2>추가 질문</h2><p>오늘 질문과 답변은 하루 동안 유지되며, 최신 질문이 맨 위에 표시됩니다.</p></div><span className="support-ai-badge">Groq AI</span></div>
       <form className="ai-sales-form" onSubmit={askFollowUp}>
         <label htmlFor="ai-sales-question">추가 질문</label>
         <textarea id="ai-sales-question" value={question} onChange={event => setQuestion(event.target.value)} maxLength={500} placeholder="예: 오늘 매출이 가장 많이 발생한 시간대와 운영 제안을 알려줘" />
-        <button type="submit" className="primary-action" disabled={busy || followUpBusy || state !== "ready" || orderCount === 0 || !question.trim()}>{followUpBusy ? "답변을 준비하는 중..." : "질문 답변 받기"}</button>
+        <button type="submit" className="primary-action" disabled={busy || followUpBusy || followUpLoading || state !== "ready" || orderCount === 0 || !question.trim()}>{followUpBusy ? "답변을 준비하는 중..." : "질문 답변 받기"}</button>
       </form>
       {followUpError && <p className="ai-sales-message is-error" role="alert">{followUpError}</p>}
-      {followUpAnswers.map((item, index) => <article className="ai-sales-answer ai-followup-answer" key={`${item.time}-${index}`} aria-live="polite">
-        <div><strong>추가 질문 답변 {index + 1}</strong><small>{item.time} · {item.model}</small></div>
+      {followUpAnswers.map(item => <article className="ai-sales-answer ai-followup-answer" key={item.id} aria-live="polite">
+        <div><strong>질문 {item.questionNumber}</strong><small>{new Date(item.askedAt).toLocaleString("ko-KR")} · {item.model}</small></div>
         <p><strong>질문:</strong> {item.question}</p>
         <p><strong>답변:</strong><br />{item.answer}</p>
       </article>)}
