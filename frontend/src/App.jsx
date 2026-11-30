@@ -8,6 +8,8 @@ import { useAiSalesController } from "./controllers/useAiSalesController";
 import { useAuthController } from "./controllers/useAuthController";
 import { useMessageUnreadController } from "./controllers/useMessageUnreadController";
 import MessagesPage from "./views/MessagesPage";
+import { useStaffOverviewController } from "./controllers/useStaffOverviewController";
+import { StaffDashboardPage, StaffSalesPage, StaffStorePage } from "./views/StaffPages";
 
 
 // 왼쪽 메뉴: 화면 이름, 실제 화면 키, 아이콘 순서로 적습니다.
@@ -33,6 +35,7 @@ function formatStoreChange(store) {
   return "비교 데이터 없음";
 }
 const DEMO_PAGE_KEY = "cafe-insight-demo-page";
+const STAFF_PAGE_KEY = "cafe-insight-staff-page";
 
 function readDemoStorage(key) {
   try { return window.sessionStorage.getItem(key); }
@@ -807,11 +810,54 @@ function LoginPage({ onLogin }) {
   </main>;
 }
 
+const staffMenu = [
+  ["dashboard", "대시보드", "▦"],
+  ["sales", "매출 현황", "↗"],
+  ["store", "매장 정보", "⌂"],
+  ["messages", "메시지", "✉"],
+];
+
+function StaffWorkspace({ account, onLogout, messageUnreadCount, refreshMessageUnread }) {
+  const [page, setPage] = useState(() => staffMenu.some(([key]) => key === readDemoStorage(STAFF_PAGE_KEY))
+    ? readDemoStorage(STAFF_PAGE_KEY) : "dashboard");
+  const [period, setPeriod] = useState("7일");
+  const { data, loading, error } = useStaffOverviewController(period);
+  useEffect(() => {
+    try { window.sessionStorage.setItem(STAFF_PAGE_KEY, page); } catch { /* 저장소가 없어도 화면은 작동합니다. */ }
+  }, [page]);
+  const label = staffMenu.find(([key]) => key === page)?.[1] || "대시보드";
+
+  return <div className="app-shell staff-app">
+    <aside className="sidebar">
+      <div className="brand"><CoffeeLogo /><span>Cafe Insight</span></div>
+      <div className="nav-caption">MY STORE</div>
+      <nav className="nav-list" aria-label="직원 메뉴">{staffMenu.map(([key, title, icon]) =>
+        <button type="button" key={key} className={`nav-item ${page === key ? "active" : ""}`} onClick={() => setPage(key)}>
+          <span aria-hidden="true">{icon}</span>{title}
+          {key === "messages" && messageUnreadCount > 0 && <b className="notification-badge">{messageUnreadCount}</b>}
+        </button>)}</nav>
+      <div className="sidebar-bottom"><div className="profile"><span className="avatar">직</span><span><strong>{account.storeName} 직원</strong><small>{account.email}</small></span><button type="button" className="logout-button" onClick={onLogout}>로그아웃</button></div></div>
+    </aside>
+    <main><header className="topbar"><div className="mobile-brand"><CoffeeLogo className="coffee-logo coffee-logo-small" /><span>Cafe Insight</span></div>
+      <div className="top-actions"><span>{label}</span><i /><strong className="staff-top-name">{account.storeName}</strong>
+        {messageUnreadCount > 0 && <button type="button" className="staff-message-shortcut" onClick={() => setPage("messages")} aria-label={`읽지 않은 메시지 ${messageUnreadCount}건`}>✉ <b>{messageUnreadCount}</b></button>}
+        <button type="button" className="top-logout-button" onClick={onLogout}>로그아웃</button></div></header>
+      <div className="content">
+        {page === "dashboard" && <StaffDashboardPage data={data} loading={loading} error={error} period={period} onNavigate={setPage}/>}
+        {page === "sales" && <StaffSalesPage data={data} loading={loading} error={error} period={period} setPeriod={setPeriod}/>}
+        {page === "store" && <StaffStorePage data={data} loading={loading} error={error}/>}
+        {page === "messages" && <MessagesPage account={account} onRead={refreshMessageUnread}/>}
+      </div>
+    </main>
+  </div>;
+}
+
 export default function App() {
   const { account, checking, login, logout } = useAuthController();
   async function logOutSession() {
     try {
       window.sessionStorage.removeItem(DEMO_PAGE_KEY);
+      window.sessionStorage.removeItem(STAFF_PAGE_KEY);
     } catch { /* 브라우저 저장소가 없어도 로그아웃합니다. */ }
     setActivePage("dashboard");
     await logout();
@@ -831,11 +877,8 @@ export default function App() {
   const activeLabel = menuItems.find(([id]) => id === activePage)?.[1] || (activePage === "contact" ? "문의하기" : "대시보드");
   if (checking) return <main className="login-page"><p role="status">로그인 상태를 확인하는 중입니다.</p></main>;
   if (!account) return <LoginPage onLogin={login} />;
-  if (account.role === "STAFF") return <div className="staff-shell">
-    <header className="staff-header"><div className="brand"><CoffeeLogo /><span>Cafe Insight</span></div>
-      <span>{account.storeName} · 직원</span>{messageUnreadCount > 0 && <b className="message-unread" aria-label={`읽지 않은 메시지 ${messageUnreadCount}건`}>{messageUnreadCount}</b>}<button type="button" className="top-logout-button" onClick={logOutSession}>로그아웃</button></header>
-    <main className="staff-content"><MessagesPage account={account} onRead={refreshMessageUnread} /></main>
-  </div>;
+  if (account.role === "STAFF") return <StaffWorkspace account={account} onLogout={logOutSession}
+    messageUnreadCount={messageUnreadCount} refreshMessageUnread={refreshMessageUnread} />;
   return <div className="app-shell">
     {newAlert && <button type="button" className="notification-toast" role="status" aria-live="polite" onClick={() => { setNewAlert(null); setActivePage("notifications"); }}>
       <strong>{newAlert.title}</strong><span>{newAlert.detail}</span><small>알림 보기 →</small>

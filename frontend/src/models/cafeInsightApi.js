@@ -11,6 +11,7 @@ export const cafeInsightApi = {
   currentAccount: () => apiRequest("/api/auth/me", { cache: "no-store" }),
   logout: () => apiRequest("/api/auth/logout", { method: "POST" }),
   getMessageStores: () => apiRequest("/api/messages", { cache: "no-store" }),
+  getStaffOverview: (days) => apiRequest(`/api/staff/overview?days=${encodeURIComponent(days)}`, { cache: "no-store" }),
   getConversation: (storeId) => apiRequest(`/api/messages/${encodeURIComponent(storeId)}`, { cache: "no-store" }),
   sendMessage: (storeId, body) => apiRequest("/api/messages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ storeId, body }) }),
   alignDemoDate: () => apiRequest("/api/orders/demo-date", { method: "POST" }),

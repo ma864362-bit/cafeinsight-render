@@ -51,6 +51,7 @@ public class OpenApiConfig {
             describeExisting(openApi, "/api/messages", "get", "대화 매장 목록", "관리자는 전체 매장, 직원은 자기 매장만 조회합니다.", "메시지");
             describeExisting(openApi, "/api/messages/{storeId}", "get", "매장 대화 조회", "선택한 매장의 대화 내용을 가져오고 수신 메시지를 읽음 처리합니다.", "메시지");
             describeExisting(openApi, "/api/messages", "post", "메시지 전송", "관리자와 직원의 대화·건의를 저장합니다.", "메시지");
+            describeExisting(openApi, "/api/staff/overview", "get", "직원 매장 현황", "로그인한 직원의 매장 정보, 기간별 매출, 오늘 주문만 반환합니다.", "직원");
             describeExisting(openApi, "/api/notifications", "get", "한 시간 매출 알림 목록", "07:00~23:00 주문 중 완료된 한 시간 구간을 비교하고 놓친 구간을 채워 알림을 반환합니다.", "알림");
             describeExisting(openApi, "/api/notifications/{id}/read", "patch", "알림 읽음 처리", "지정한 알림의 읽음 시각을 DB에 저장합니다.", "알림");
             describeExisting(openApi, "/api/notifications/read-all", "post", "모든 알림 읽음 처리", "현재 읽지 않은 알림을 모두 읽음으로 변경합니다.", "알림");
