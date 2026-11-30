@@ -748,7 +748,7 @@ function AiPage() {
       {analysis && <div className="ai-sales-answer ai-sales-today-answer" aria-live="polite"><div><strong>오늘의 AI 매출 분석</strong><small>{analysis.time} · {analysis.model}</small></div><p>{analysis.answer}</p></div>}
     </section>
     <section className="panel ai-sales-panel">
-      <div className="panel-head"><div><h2>추가 질문</h2><p>질문과 답변은 위의 오늘 매출 분석을 유지한 채 아래에 쌓입니다.</p></div><span className="support-ai-badge">Groq AI</span></div>
+      <div className="panel-head"><div><h2>추가 질문</h2><p>오늘 매출 분석은 유지하고, 최신 질문과 답변을 맨 위에 표시합니다.</p></div><span className="support-ai-badge">Groq AI</span></div>
       <form className="ai-sales-form" onSubmit={askFollowUp}>
         <label htmlFor="ai-sales-question">추가 질문</label>
         <textarea id="ai-sales-question" value={question} onChange={event => setQuestion(event.target.value)} maxLength={500} placeholder="예: 오늘 매출이 가장 많이 발생한 시간대와 운영 제안을 알려줘" />

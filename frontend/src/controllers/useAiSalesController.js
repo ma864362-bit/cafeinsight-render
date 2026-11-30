@@ -52,12 +52,12 @@ export function useAiSalesController() {
     try {
       const result = await requestAiAnalysis(requestedSelection, askedQuestion);
       if (selectionRef.current === requestedSelection) {
-        setFollowUpAnswers(items => [...items, {
+        setFollowUpAnswers(items => [{
           question: askedQuestion,
           answer: result.answer,
           model: result.model,
           time: new Date().toLocaleString("ko-KR"),
-        }]);
+        }, ...items]);
         setQuestion("");
       }
     } catch (cause) {
