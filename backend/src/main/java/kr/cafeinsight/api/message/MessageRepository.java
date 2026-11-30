@@ -42,11 +42,11 @@ public class MessageRepository {
     public List<Map<String, Object>> messages(long storeId) {
         ensureTable();
         return jdbc.query("""
-                SELECT message_id, sender_role, sender_email, message_kind, body, created_at
+                SELECT message_id, sender_role, sender_email, body, created_at
                 FROM STORE_MESSAGES WHERE store_id = ? ORDER BY message_id ASC
                 """, (rs, row) -> Map.<String, Object>of(
                 "id", rs.getLong("message_id"), "senderRole", rs.getString("sender_role"),
-                "senderEmail", rs.getString("sender_email"), "kind", rs.getString("message_kind"),
+                "senderEmail", rs.getString("sender_email"),
                 "body", rs.getString("body"), "createdAt", rs.getTimestamp("created_at")
                         .toLocalDateTime().atZone(SEOUL).toOffsetDateTime().toString()), storeId);
     }
@@ -57,12 +57,12 @@ public class MessageRepository {
                 Timestamp.valueOf(LocalDateTime.now(SEOUL)), storeId, receiverRole);
     }
 
-    public void save(long storeId, String email, String role, String kind, String body) {
+    public void save(long storeId, String email, String role, String body) {
         ensureTable();
         jdbc.update("""
-                INSERT INTO STORE_MESSAGES (store_id, sender_email, sender_role, message_kind, body, created_at)
-                VALUES (?, ?, ?, ?, ?, ?)
-                """, storeId, email, role, kind, body, Timestamp.valueOf(LocalDateTime.now(SEOUL)));
+                INSERT INTO STORE_MESSAGES (store_id, sender_email, sender_role, body, created_at)
+                VALUES (?, ?, ?, ?, ?)
+                """, storeId, email, role, body, Timestamp.valueOf(LocalDateTime.now(SEOUL)));
     }
 
     private synchronized void ensureTable() {

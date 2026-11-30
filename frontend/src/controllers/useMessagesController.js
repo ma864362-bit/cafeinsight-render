@@ -7,7 +7,7 @@ async function readResponse(response) {
 }
 
 /** Loads only the stores and conversations allowed by the signed-in account. */
-export function useMessagesController(account) {
+export function useMessagesController(account, onRead) {
   const [stores, setStores] = useState([]);
   const [selectedId, setSelectedId] = useState(account.role === "STAFF" ? String(account.storeId) : "");
   const [messages, setMessages] = useState([]);
@@ -34,26 +34,34 @@ export function useMessagesController(account) {
     if (!selectedId) return undefined;
     let active = true;
     async function loadConversation() {
+      if (document.hidden) return;
       try {
         const result = await readResponse(await cafeInsightApi.getConversation(selectedId));
-        if (active) { setMessages(result.messages || []); setError(""); }
+        if (active) {
+          setMessages(result.messages || []);
+          setStores(current => current.map(store => String(store.id) === selectedId ? { ...store, unreadCount: 0 } : store));
+          onRead?.();
+          setError("");
+        }
       } catch (cause) { if (active) setError(cause.message); }
     }
     setMessages([]);
     void loadConversation();
     const timer = window.setInterval(loadConversation, 10000);
-    return () => { active = false; window.clearInterval(timer); };
-  }, [selectedId, account.email]);
+    document.addEventListener("visibilitychange", loadConversation);
+    return () => { active = false; window.clearInterval(timer); document.removeEventListener("visibilitychange", loadConversation); };
+  }, [selectedId, account.email, onRead]);
 
-  async function send(kind, body) {
+  async function send(body) {
     if (!selectedId || busy) return false;
     setBusy(true);
     setError("");
     try {
-      const result = await readResponse(await cafeInsightApi.sendMessage(Number(selectedId), kind, body));
+      const result = await readResponse(await cafeInsightApi.sendMessage(Number(selectedId), body));
       setMessages(result.messages || []);
       const updated = await readResponse(await cafeInsightApi.getMessageStores());
       setStores(updated.stores || []);
+      onRead?.();
       return true;
     } catch (cause) {
       setError(cause.message === "메시지를 불러오지 못했습니다." ? "메시지를 보내지 못했습니다." : cause.message);

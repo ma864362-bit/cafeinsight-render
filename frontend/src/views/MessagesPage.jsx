@@ -1,17 +1,16 @@
 import { useState } from "react";
 import { useMessagesController } from "../controllers/useMessagesController";
 
-export default function MessagesPage({ account }) {
-  const { stores, selectedId, setSelectedId, messages, error, busy, send } = useMessagesController(account);
+export default function MessagesPage({ account, onRead }) {
+  const { stores, selectedId, setSelectedId, messages, error, busy, send } = useMessagesController(account, onRead);
   const [body, setBody] = useState("");
-  const [kind, setKind] = useState("CHAT");
   const selected = stores.find(store => String(store.id) === selectedId);
   const isStaff = account.role === "STAFF";
 
   async function handleSend(event) {
     event.preventDefault();
     if (!body.trim()) return;
-    if (await send(kind, body.trim())) { setBody(""); setKind("CHAT"); }
+    if (await send(body.trim())) setBody("");
   }
 
   return <div className="messages-page">
@@ -32,12 +31,10 @@ export default function MessagesPage({ account }) {
           {messages.length === 0 && <p className="message-empty">아직 메시지가 없습니다. 첫 메시지를 보내보세요.</p>}
           {messages.map(message => <div key={message.id} className={`message-bubble ${message.senderRole === account.role ? "mine" : "theirs"}`}>
             <div><strong>{message.senderRole === "ADMIN" ? "관리자" : selected.name + " 직원"}</strong>
-              {message.kind === "SUGGESTION" && <span className="message-kind">건의</span>}
               <time>{new Date(message.createdAt).toLocaleString("ko-KR")}</time></div>
             <p>{message.body}</p>
           </div>)}</div>
           <form className="message-compose" onSubmit={handleSend}>
-            {isStaff && <label>메시지 유형 <select value={kind} onChange={event => setKind(event.target.value)}><option value="CHAT">대화</option><option value="SUGGESTION">건의</option></select></label>}
             <label htmlFor="message-body">{isStaff ? "관리자에게 보낼 내용" : "매장 직원에게 보낼 내용"}</label>
             <textarea id="message-body" value={body} onChange={event => setBody(event.target.value)} maxLength={2000} placeholder="내용을 입력하세요" />
             <div><small>{body.length}/2000</small><button type="submit" className="primary-action" disabled={busy || !body.trim()}>{busy ? "전송 중..." : "보내기"}</button></div>

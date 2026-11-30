@@ -25,14 +25,13 @@ public class MessageService {
         return Map.of("messages", items);
     }
 
-    public Map<String, Object> send(AuthRepository.Account actor, long storeId, String kind, String body) {
+    public Map<String, Object> send(AuthRepository.Account actor, long storeId, String body) {
         checkStore(actor, storeId);
         String text = body == null ? "" : body.trim();
         if (text.isEmpty() || text.length() > 2000) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "메시지를 1~2000자로 입력하세요.");
         }
-        String messageKind = "STAFF".equals(actor.role()) && "SUGGESTION".equals(kind) ? "SUGGESTION" : "CHAT";
-        messages.save(storeId, actor.email(), actor.role(), messageKind, text);
+        messages.save(storeId, actor.email(), actor.role(), text);
         return conversation(actor, storeId);
     }
 

@@ -30,12 +30,12 @@ public class MessageController {
 
     @PostMapping
     public Map<String, Object> send(@RequestBody SendMessageRequest body, HttpServletRequest request) {
-        return messages.send(actor(request), body.storeId(), body.kind(), body.body());
+        return messages.send(actor(request), body.storeId(), body.body());
     }
 
     private static AuthRepository.Account actor(HttpServletRequest request) {
         return (AuthRepository.Account) request.getAttribute("cafeActor");
     }
 
-    public record SendMessageRequest(long storeId, String kind, String body) {}
+    public record SendMessageRequest(long storeId, String body) {}
 }

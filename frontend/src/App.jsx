@@ -6,6 +6,7 @@ import { ensureDemoVisitDate, useSalesController } from "./controllers/useSalesC
 import { useNotificationController } from "./controllers/useNotificationController";
 import { useAiSalesController } from "./controllers/useAiSalesController";
 import { useAuthController } from "./controllers/useAuthController";
+import { useMessageUnreadController } from "./controllers/useMessageUnreadController";
 import MessagesPage from "./views/MessagesPage";
 
 
@@ -826,13 +827,14 @@ export default function App() {
   const [period, setPeriod] = useState("7일");
   const [selectedStore, setSelectedStore] = useState("all");
   const { notifications, unreadCount, notificationError, newAlert, setNewAlert, markRead, markAllRead } = useNotificationController(account?.role === "ADMIN");
+  const { unreadCount: messageUnreadCount, refresh: refreshMessageUnread } = useMessageUnreadController(account);
   const activeLabel = menuItems.find(([id]) => id === activePage)?.[1] || (activePage === "contact" ? "문의하기" : "대시보드");
   if (checking) return <main className="login-page"><p role="status">로그인 상태를 확인하는 중입니다.</p></main>;
   if (!account) return <LoginPage onLogin={login} />;
   if (account.role === "STAFF") return <div className="staff-shell">
     <header className="staff-header"><div className="brand"><CoffeeLogo /><span>Cafe Insight</span></div>
-      <span>{account.storeName} · 직원</span><button type="button" className="top-logout-button" onClick={logOutSession}>로그아웃</button></header>
-    <main className="staff-content"><MessagesPage account={account} /></main>
+      <span>{account.storeName} · 직원</span>{messageUnreadCount > 0 && <b className="message-unread" aria-label={`읽지 않은 메시지 ${messageUnreadCount}건`}>{messageUnreadCount}</b>}<button type="button" className="top-logout-button" onClick={logOutSession}>로그아웃</button></header>
+    <main className="staff-content"><MessagesPage account={account} onRead={refreshMessageUnread} /></main>
   </div>;
   return <div className="app-shell">
     {newAlert && <button type="button" className="notification-toast" role="status" aria-live="polite" onClick={() => { setNewAlert(null); setActivePage("notifications"); }}>
@@ -841,7 +843,7 @@ export default function App() {
     <aside className="sidebar">
       <div className="brand"><CoffeeLogo /><span>Cafe Insight</span></div>
       <div className="nav-caption">WORKSPACE</div>
-      <nav className="nav-list" aria-label="주 메뉴">{menuItems.map(([id, label, icon]) => <button type="button" key={id} className={`nav-item ${activePage === id ? "active" : ""}`} onClick={() => setActivePage(id)}><span aria-hidden="true">{icon}</span>{label}{id === "notifications" && unreadCount > 0 && <b className="notification-badge">{unreadCount}</b>}</button>)}</nav>
+      <nav className="nav-list" aria-label="주 메뉴">{menuItems.map(([id, label, icon]) => <button type="button" key={id} className={`nav-item ${activePage === id ? "active" : ""}`} onClick={() => setActivePage(id)}><span aria-hidden="true">{icon}</span>{label}{id === "messages" && messageUnreadCount > 0 && <b className="notification-badge">{messageUnreadCount}</b>}{id === "notifications" && unreadCount > 0 && <b className="notification-badge">{unreadCount}</b>}</button>)}</nav>
       <div className="sidebar-bottom"><div className="help-card"><div className="help-icon">?</div><strong>도움이 필요하신가요?</strong><p>서비스 이용에 궁금한 점이 있다면 확인해 보세요.</p><button type="button" onClick={() => setActivePage("contact")}>문의하기 →</button></div><div className="profile"><span className="avatar">관</span><span><strong>매장 관리자</strong><small>{account.email}</small></span><button type="button" className="logout-button" onClick={logOutSession}>로그아웃</button></div></div>
     </aside>
     <main><header className="topbar"><div className="mobile-brand"><CoffeeLogo className="coffee-logo coffee-logo-small" /><span>Cafe Insight</span></div><div className="top-actions"><span>{activeLabel}</span><i /><button type="button" className="icon-button notification-trigger" aria-label={`알림 ${unreadCount}개`} onClick={() => setActivePage("notifications")}>🔔{unreadCount > 0 && <span className="notification-badge">{unreadCount}</span>}</button><span className="top-avatar">관</span><button type="button" className="top-logout-button" onClick={logOutSession}>로그아웃</button></div></header>
@@ -851,7 +853,7 @@ export default function App() {
         {activePage === "stores" && <StoresPage/>}
         {activePage === "factors" && <FactorsPage/>}
         {activePage === "ai" && <AiPage/>}
-        {activePage === "messages" && <MessagesPage account={account}/>}
+        {activePage === "messages" && <MessagesPage account={account} onRead={refreshMessageUnread}/>}
         {activePage === "contact" && <ContactPage/>}
         {activePage === "notifications" && <NotificationsPage notifications={notifications} unreadCount={unreadCount} error={notificationError} onRead={markRead} onReadAll={markAllRead}/>}
       </div>

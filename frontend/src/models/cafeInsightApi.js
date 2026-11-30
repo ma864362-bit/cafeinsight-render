@@ -12,7 +12,7 @@ export const cafeInsightApi = {
   logout: () => apiRequest("/api/auth/logout", { method: "POST" }),
   getMessageStores: () => apiRequest("/api/messages", { cache: "no-store" }),
   getConversation: (storeId) => apiRequest(`/api/messages/${encodeURIComponent(storeId)}`, { cache: "no-store" }),
-  sendMessage: (storeId, kind, body) => apiRequest("/api/messages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ storeId, kind, body }) }),
+  sendMessage: (storeId, body) => apiRequest("/api/messages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ storeId, body }) }),
   alignDemoDate: () => apiRequest("/api/orders/demo-date", { method: "POST" }),
   getSales: (from, to) => apiRequest(`/api/sales?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { cache: "no-store" }),
   getExternalFactors: (storeId = "all", refresh = false) => apiRequest(`/api/analyses/external-factors?storeId=${encodeURIComponent(storeId)}&refresh=${refresh}`, { cache: "no-store" }),
