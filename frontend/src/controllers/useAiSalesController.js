@@ -9,6 +9,13 @@ async function requestAiAnalysis(storeId, question) {
   return result;
 }
 
+async function requestDailyAnalysis(storeId) {
+  const response = await cafeInsightApi.getDailySalesAnalysis(storeId);
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result?.ok) throw new Error(result?.message || "오늘의 AI 분석을 받지 못했습니다.");
+  return result;
+}
+
 /** Controller: keeps the automatic daily summary separate from follow-up replies. */
 export function useAiSalesController() {
   const { data, state } = useSalesController("하루");
@@ -76,10 +83,11 @@ export function useAiSalesController() {
     setBusy(true);
     setAnalysis(null);
     setError("");
-    requestAiAnalysis(requestedSelection, "오늘 현재까지의 실제 매출과 시간대별 흐름을 요약하고, 확인되는 내용과 오늘 운영에 참고할 제안을 알려줘.")
+    requestDailyAnalysis(requestedSelection)
       .then(result => {
         if (autoAnalysisKeyRef.current === key && selectionRef.current === requestedSelection) {
-          setAnalysis({ answer: result.answer, model: result.model, time: new Date().toLocaleString("ko-KR") });
+          setAnalysis({ answer: result.answer, model: result.model,
+            time: new Date(result.analyzedAt).toLocaleString("ko-KR") });
         }
       })
       .catch(cause => {

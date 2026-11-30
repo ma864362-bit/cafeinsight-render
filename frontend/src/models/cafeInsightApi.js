@@ -15,6 +15,7 @@ export const cafeInsightApi = {
   createStore: (payload) => apiRequest("/api/stores", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }),
   deleteStore: (id) => apiRequest(`/api/stores/${encodeURIComponent(id)}`, { method: "DELETE" }),
   analyzeSales: (payload) => apiRequest("/api/analyses/ai-sales", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }),
+  getDailySalesAnalysis: (storeId) => apiRequest("/api/analyses/ai-sales/daily", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ storeId }) }),
   askGroq: (question) => apiRequest("/api/integrations/groq/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }) }),
   getIntegrationStatus: () => apiRequest("/api/integrations/status", { cache: "no-store" }),
   testIntegration: (provider) => apiRequest(`/api/integrations/${provider}/test`, { method: "POST" }),

@@ -177,6 +177,16 @@ CREATE TABLE IF NOT EXISTS COMMERCIAL_AREA_SALES_AVERAGES (
     UNIQUE (area_id, base_year, industry_name)
 );
 
+CREATE TABLE IF NOT EXISTS DAILY_AI_SALES_ANALYSES (
+    analysis_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    analysis_date DATE NOT NULL,
+    store_key VARCHAR(50) NOT NULL,
+    answer LONGTEXT NOT NULL,
+    model VARCHAR(100) NOT NULL,
+    analyzed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_daily_ai_sales_date_store (analysis_date, store_key)
+);
+
 CREATE TABLE IF NOT EXISTS AI_ANALYSES (
     analysis_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     store_id BIGINT NOT NULL,
