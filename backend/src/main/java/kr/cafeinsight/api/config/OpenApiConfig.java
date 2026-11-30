@@ -45,8 +45,12 @@ public class OpenApiConfig {
             describeExisting(openApi, "/api/analyses/external-factors", "get", "날씨·경제지표 기반 외부요인 분석", "서울 대표 격자 기상청 단기예보, 한국은행 주요 경제지표, 매장 선택을 묶어 표시합니다. 두 외부자료로 매출 인과를 단정하지 않습니다.", "외부요인 분석");
             describeExisting(openApi, "/api/analyses/ai-sales", "post", "AI 매출 분석 요청", "선택한 매장과 1·7·30일 DB 매출을 Groq에 보내 분석 결과를 받습니다.", "AI 분석");
             addPlanned(openApi, "/api/ai/chat", "post", "AI에게 매출 질문 (예정)", "예정 API입니다. 질문과 선택한 매장 정보를 받아 AI 답변을 반환하도록 설계할 예정입니다.", "AI 질문 (예정)");
-            addPlanned(openApi, "/api/messages", "get", "메시지 목록 조회 (예정)", "예정 API입니다. 관리자 메시지 목록과 읽음 상태를 조회하도록 설계할 예정입니다.", "메시지 (예정)");
-            addPlanned(openApi, "/api/messages", "post", "메시지 전송 (예정)", "예정 API입니다. 수신자와 메시지 내용을 저장하고 전달하도록 설계할 예정입니다.", "메시지 (예정)");
+            describeExisting(openApi, "/api/auth/login", "post", "로그인", "관리자·직원 계정을 확인하고 세션 쿠키를 발급합니다.", "인증");
+            describeExisting(openApi, "/api/auth/me", "get", "현재 계정", "현재 로그인한 계정의 권한과 매장을 반환합니다.", "인증");
+            describeExisting(openApi, "/api/auth/logout", "post", "로그아웃", "현재 로그인 세션을 종료합니다.", "인증");
+            describeExisting(openApi, "/api/messages", "get", "대화 매장 목록", "관리자는 전체 매장, 직원은 자기 매장만 조회합니다.", "메시지");
+            describeExisting(openApi, "/api/messages/{storeId}", "get", "매장 대화 조회", "선택한 매장의 대화 내용을 가져오고 수신 메시지를 읽음 처리합니다.", "메시지");
+            describeExisting(openApi, "/api/messages", "post", "메시지 전송", "관리자와 직원의 대화·건의를 저장합니다.", "메시지");
             describeExisting(openApi, "/api/notifications", "get", "한 시간 매출 알림 목록", "07:00~23:00 주문 중 완료된 한 시간 구간을 비교하고 놓친 구간을 채워 알림을 반환합니다.", "알림");
             describeExisting(openApi, "/api/notifications/{id}/read", "patch", "알림 읽음 처리", "지정한 알림의 읽음 시각을 DB에 저장합니다.", "알림");
             describeExisting(openApi, "/api/notifications/read-all", "post", "모든 알림 읽음 처리", "현재 읽지 않은 알림을 모두 읽음으로 변경합니다.", "알림");

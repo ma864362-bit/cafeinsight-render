@@ -3,10 +3,16 @@ export const API_BASE = (import.meta.env.VITE_API_BASE_URL || (import.meta.env.P
 /** Model: HTTP API access lives here so pages do not own server configuration. */
 export function apiRequest(path, options) {
   const url = /^https?:\/\//i.test(path) ? path : `${API_BASE}${path}`;
-  return fetch(url, options);
+  return fetch(url, { ...options, credentials: "include" });
 }
 
 export const cafeInsightApi = {
+  login: (email, password) => apiRequest("/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) }),
+  currentAccount: () => apiRequest("/api/auth/me", { cache: "no-store" }),
+  logout: () => apiRequest("/api/auth/logout", { method: "POST" }),
+  getMessageStores: () => apiRequest("/api/messages", { cache: "no-store" }),
+  getConversation: (storeId) => apiRequest(`/api/messages/${encodeURIComponent(storeId)}`, { cache: "no-store" }),
+  sendMessage: (storeId, kind, body) => apiRequest("/api/messages", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ storeId, kind, body }) }),
   alignDemoDate: () => apiRequest("/api/orders/demo-date", { method: "POST" }),
   getSales: (from, to) => apiRequest(`/api/sales?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { cache: "no-store" }),
   getExternalFactors: (storeId = "all", refresh = false) => apiRequest(`/api/analyses/external-factors?storeId=${encodeURIComponent(storeId)}&refresh=${refresh}`, { cache: "no-store" }),

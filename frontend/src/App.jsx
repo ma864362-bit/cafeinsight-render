@@ -5,6 +5,8 @@ import { cafeInsightApi } from "./models/cafeInsightApi";
 import { ensureDemoVisitDate, useSalesController } from "./controllers/useSalesController";
 import { useNotificationController } from "./controllers/useNotificationController";
 import { useAiSalesController } from "./controllers/useAiSalesController";
+import { useAuthController } from "./controllers/useAuthController";
+import MessagesPage from "./views/MessagesPage";
 
 
 // 왼쪽 메뉴: 화면 이름, 실제 화면 키, 아이콘 순서로 적습니다.
@@ -29,8 +31,6 @@ function formatStoreChange(store) {
   if (store.changeRateReason === "NO_PREVIOUS_SALES") return "이전 매출 0원";
   return "비교 데이터 없음";
 }
-const DEMO_SESSION_KEY = "cafe-insight-demo-session";
-const DEMO_ACCOUNT_KEY = "cafe-insight-demo-account";
 const DEMO_PAGE_KEY = "cafe-insight-demo-page";
 
 function readDemoStorage(key) {
@@ -259,11 +259,6 @@ function SalesPage({ period, setPeriod, selectedStore, setSelectedStore }) {
   </>;
 }
 
-const initialMessages = [
-  { id: 1, name: "독립문역 1호점", subject: "주간 운영 현황 공유", body: "이번 주 시간대별 매출이 지난주보다 증가했습니다. 다음 주에도 인력 배치를 유지할 예정입니다.", time: "오늘 11:15", unread: true },
-  { id: 2, name: "망원시장점", subject: "점심 시간대 행사 문의", body: "시장 방문객이 많은 시간대의 매출 향상을 위한 행사를 검토하고 싶습니다.", time: "어제 16:40", unread: true },
-  { id: 3, name: "강남역점", subject: "이번 주 운영 보고", body: "유동 인구가 많은 역세권 상권 특성을 고려해 주중과 주말 매출을 비교했습니다.", time: "10월 23일", unread: false },
-];
 const branchInfo = [
   { id: "myeongdong", name: "독립문역 1호점", region: "서울특별시 종로구 통일로 247", areaType: "골목상권", code: "ST-001", status: "운영 중", manager: "김민수", hours: "07:00 ~ 23:00", lat: 37.5748, lon: 126.9578 },
   { id: "gangnam", name: "망원시장점", region: "서울특별시 마포구 월드컵로 74", areaType: "전통시장", code: "ST-002", status: "운영 중", manager: "이지현", hours: "07:00 ~ 23:00", lat: 37.5563, lon: 126.9103 },
@@ -763,9 +758,6 @@ function AiPage() {
     </section>
   </>;
 }
-function MessagesPage(){const [messages,setMessages]=useState(initialMessages);const [selected,setSelected]=useState(1);const [reply,setReply]=useState("");const [sent,setSent]=useState([]);const current=messages.find(m=>m.id===selected);function selectMessage(id){setSelected(id);setMessages(prev=>prev.map(m=>m.id===id?{...m,unread:false}:m));setReply("");}
- return <><PageTitle label="MESSAGES" title="메시지" description="매장 담당자에게 받은 메시지를 확인합니다."/><div className="message-layout"><section className="panel"><h2>받은 메시지</h2><div className="message-items">{messages.map(m=><button type="button" key={m.id} className={`message-preview ${selected===m.id?"selected":""}`} onClick={()=>selectMessage(m.id)}><span><strong>{m.name}</strong>{m.unread&&<i className="unread-dot"/>}</span><small>{m.subject}</small><em>{m.time}</em></button>)}</div></section><section className="panel message-detail"><span className="status-pill">매장 메시지</span><h2>{current.subject}</h2><p className="muted">{current.name} · {current.time}</p><div className="message-body">{current.body}</div>{sent.filter(x=>x.id===selected).map((x,i)=><div className="sample-reply" key={i}><strong>내 답장 (화면 예시)</strong><p>{x.text}</p></div>)}<form className="ai-question-form" onSubmit={e=>{e.preventDefault();if(reply.trim()){setSent(s=>[...s,{id:selected,text:reply.trim()}]);setReply("");}}}><input aria-label="메시지 답장" value={reply} onChange={e=>setReply(e.target.value)} placeholder="답장 내용을 입력하세요"/><button type="submit">답장</button></form><p className="page-note">답장은 화면에서만 표시되며 서버로 전송되지 않습니다.</p></section></div></>;
-}
 const supportFaqs = [
   ["오늘 매출은 어디에서 확인할 수 있나요?", "대시보드 또는 매출 분석·비교에서 ‘하루’를 선택하면 오늘 매출과 주문 흐름을 확인할 수 있습니다."],
   ["지난 7일이나 한 달 매출도 볼 수 있나요?", "매출 그래프 위의 기간 선택에서 ‘7일’ 또는 ‘한 달’을 선택하세요. 오늘을 포함한 해당 기간의 날짜별 매출을 확인할 수 있습니다."],
@@ -781,12 +773,18 @@ function ContactPage(){
 function NotificationsPage({notifications,unreadCount,error,onRead,onReadAll}){return <><PageTitle label="NOTIFICATIONS" title="알림" description="07:00~23:00 주문의 한 시간 매출 변동을 확인합니다."><button type="button" className="outline-action" onClick={onReadAll} disabled={!unreadCount}>모두 읽음 처리</button></PageTitle><section className="panel"><div className="panel-head"><div><h2>전체 알림</h2><p>읽지 않은 알림 {unreadCount}개 · 최근 {notifications.length}개</p></div></div>{error&&<p className="live-orders-empty">{error}</p>}{!error&&!notifications.length&&<p className="live-orders-empty">아직 생성된 매출 알림이 없습니다.</p>}<div className="notification-list">{notifications.map(n=><button type="button" key={n.id} onClick={()=>onRead(n.id)} className={`notification-item ${n.read?"is-read":""}`}><span className="notice-dot"/><span><span className="notification-tag">{n.type}</span><strong>{n.title}</strong><small>{n.detail}</small><em>{n.time} · {n.read?"읽음":"읽지 않음 (클릭하여 읽기)"}</em></span></button>)}</div></section></>}
 
 function LoginPage({ onLogin }) {
-  const [account, setAccount] = useState("manager@cafeinsight.kr");
-  const [password, setPassword] = useState("demo1234");
+  const [account, setAccount] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault();
-    onLogin(account.trim() || "매장 관리자");
+    setBusy(true);
+    setError("");
+    try { await onLogin(account.trim(), password); }
+    catch (cause) { setError(cause.message || "로그인하지 못했습니다."); }
+    finally { setBusy(false); }
   }
 
   return <main className="login-page">
@@ -794,54 +792,48 @@ function LoginPage({ onLogin }) {
       <div className="login-brand"><CoffeeLogo /><span>Cafe Insight</span></div>
       <p className="login-eyebrow">STORE MANAGEMENT</p>
       <h1 id="login-title">다시 만나 반가워요</h1>
-      <p className="login-description">로그인하고 매장 운영 현황을 확인하세요.</p>
+      <p className="login-description">관리자 또는 매장 직원 계정으로 로그인하세요.</p>
       <form className="login-form" onSubmit={handleSubmit}>
         <label htmlFor="login-account">이메일</label>
         <input id="login-account" type="email" autoComplete="username" value={account} onChange={event => setAccount(event.target.value)} required />
         <label htmlFor="login-password">비밀번호</label>
         <input id="login-password" type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} required />
-        <button type="submit">로그인</button>
+        {error && <p className="login-error" role="alert">{error}</p>}
+        <button type="submit" disabled={busy}>{busy ? "확인 중..." : "로그인"}</button>
       </form>
-      <div className="demo-login-note"><span aria-hidden="true">ⓘ</span><p><strong>시연용 로그인</strong><br />입력한 내용은 인증 서버로 전송되지 않습니다.</p></div>
       <p className="login-footer">매장 매출과 운영을 한 곳에서, Cafe Insight</p>
     </section>
   </main>;
 }
 
 export default function App() {
-  const [isLoggedIn, setIsLoggedIn] = useState(() => readDemoStorage(DEMO_SESSION_KEY) === "active");
-  const [loginAccount, setLoginAccount] = useState(() => readDemoStorage(DEMO_ACCOUNT_KEY) || "manager@cafeinsight.kr");
-  function logInDemoSession(account) {
-    const savedAccount = account.trim() || "매장 관리자";
-    setLoginAccount(savedAccount);
-    setIsLoggedIn(true);
+  const { account, checking, login, logout } = useAuthController();
+  async function logOutSession() {
     try {
-      window.sessionStorage.setItem(DEMO_SESSION_KEY, "active");
-      window.sessionStorage.setItem(DEMO_ACCOUNT_KEY, savedAccount);
-    } catch { /* 브라우저 저장소를 사용할 수 없어도 로그인 화면은 계속 동작합니다. */ }
-  }
-  function logOutDemoSession() {
-    try {
-      window.sessionStorage.removeItem(DEMO_SESSION_KEY);
-      window.sessionStorage.removeItem(DEMO_ACCOUNT_KEY);
       window.sessionStorage.removeItem(DEMO_PAGE_KEY);
-    } catch { /* 브라우저 저장소를 사용할 수 없어도 로그아웃은 계속합니다. */ }
+    } catch { /* 브라우저 저장소가 없어도 로그아웃합니다. */ }
     setActivePage("dashboard");
-    setIsLoggedIn(false);
+    await logout();
   }
   const [activePage, setActivePage] = useState(() => {
     const savedPage = readDemoStorage(DEMO_PAGE_KEY);
     return menuItems.some(([id]) => id === savedPage) || savedPage === "contact" ? savedPage : "dashboard";
   });
   useEffect(() => {
-    if (!isLoggedIn) return;
+    if (account?.role !== "ADMIN") return;
     try { window.sessionStorage.setItem(DEMO_PAGE_KEY, activePage); } catch { /* 저장소가 차단되면 현재 화면만 유지합니다. */ }
-  }, [activePage, isLoggedIn]);
+  }, [activePage, account?.role]);
   const [period, setPeriod] = useState("7일");
   const [selectedStore, setSelectedStore] = useState("all");
-  const { notifications, unreadCount, notificationError, newAlert, setNewAlert, markRead, markAllRead } = useNotificationController(isLoggedIn);
+  const { notifications, unreadCount, notificationError, newAlert, setNewAlert, markRead, markAllRead } = useNotificationController(account?.role === "ADMIN");
   const activeLabel = menuItems.find(([id]) => id === activePage)?.[1] || (activePage === "contact" ? "문의하기" : "대시보드");
-  if (!isLoggedIn) return <LoginPage onLogin={logInDemoSession} />;
+  if (checking) return <main className="login-page"><p role="status">로그인 상태를 확인하는 중입니다.</p></main>;
+  if (!account) return <LoginPage onLogin={login} />;
+  if (account.role === "STAFF") return <div className="staff-shell">
+    <header className="staff-header"><div className="brand"><CoffeeLogo /><span>Cafe Insight</span></div>
+      <span>{account.storeName} · 직원</span><button type="button" className="top-logout-button" onClick={logOutSession}>로그아웃</button></header>
+    <main className="staff-content"><MessagesPage account={account} /></main>
+  </div>;
   return <div className="app-shell">
     {newAlert && <button type="button" className="notification-toast" role="status" aria-live="polite" onClick={() => { setNewAlert(null); setActivePage("notifications"); }}>
       <strong>{newAlert.title}</strong><span>{newAlert.detail}</span><small>알림 보기 →</small>
@@ -850,16 +842,16 @@ export default function App() {
       <div className="brand"><CoffeeLogo /><span>Cafe Insight</span></div>
       <div className="nav-caption">WORKSPACE</div>
       <nav className="nav-list" aria-label="주 메뉴">{menuItems.map(([id, label, icon]) => <button type="button" key={id} className={`nav-item ${activePage === id ? "active" : ""}`} onClick={() => setActivePage(id)}><span aria-hidden="true">{icon}</span>{label}{id === "notifications" && unreadCount > 0 && <b className="notification-badge">{unreadCount}</b>}</button>)}</nav>
-      <div className="sidebar-bottom"><div className="help-card"><div className="help-icon">?</div><strong>도움이 필요하신가요?</strong><p>서비스 이용에 궁금한 점이 있다면 확인해 보세요.</p><button type="button" onClick={() => setActivePage("contact")}>문의하기 →</button></div><div className="profile"><span className="avatar">관</span><span><strong>매장 관리자</strong><small>{loginAccount}</small></span><button type="button" className="logout-button" onClick={logOutDemoSession}>로그아웃</button></div></div>
+      <div className="sidebar-bottom"><div className="help-card"><div className="help-icon">?</div><strong>도움이 필요하신가요?</strong><p>서비스 이용에 궁금한 점이 있다면 확인해 보세요.</p><button type="button" onClick={() => setActivePage("contact")}>문의하기 →</button></div><div className="profile"><span className="avatar">관</span><span><strong>매장 관리자</strong><small>{account.email}</small></span><button type="button" className="logout-button" onClick={logOutSession}>로그아웃</button></div></div>
     </aside>
-    <main><header className="topbar"><div className="mobile-brand"><CoffeeLogo className="coffee-logo coffee-logo-small" /><span>Cafe Insight</span></div><div className="top-actions"><span>{activeLabel}</span><i /><button type="button" className="icon-button notification-trigger" aria-label={`알림 ${unreadCount}개`} onClick={() => setActivePage("notifications")}>🔔{unreadCount > 0 && <span className="notification-badge">{unreadCount}</span>}</button><span className="top-avatar">관</span><button type="button" className="top-logout-button" onClick={logOutDemoSession}>로그아웃</button></div></header>
+    <main><header className="topbar"><div className="mobile-brand"><CoffeeLogo className="coffee-logo coffee-logo-small" /><span>Cafe Insight</span></div><div className="top-actions"><span>{activeLabel}</span><i /><button type="button" className="icon-button notification-trigger" aria-label={`알림 ${unreadCount}개`} onClick={() => setActivePage("notifications")}>🔔{unreadCount > 0 && <span className="notification-badge">{unreadCount}</span>}</button><span className="top-avatar">관</span><button type="button" className="top-logout-button" onClick={logOutSession}>로그아웃</button></div></header>
       <div className="content">
         {activePage === "dashboard" && <><Dashboard period={period} setPeriod={setPeriod} selectedStore={selectedStore} setSelectedStore={setSelectedStore}/><DashboardExtras notifications={notifications} unreadCount={unreadCount} onRead={markRead} goTo={setActivePage}/></>}
         {activePage === "sales" && <SalesPage period={period} setPeriod={setPeriod} selectedStore={selectedStore} setSelectedStore={setSelectedStore}/>}
         {activePage === "stores" && <StoresPage/>}
         {activePage === "factors" && <FactorsPage/>}
         {activePage === "ai" && <AiPage/>}
-        {activePage === "messages" && <MessagesPage/>}
+        {activePage === "messages" && <MessagesPage account={account}/>}
         {activePage === "contact" && <ContactPage/>}
         {activePage === "notifications" && <NotificationsPage notifications={notifications} unreadCount={unreadCount} error={notificationError} onRead={markRead} onReadAll={markAllRead}/>}
       </div>

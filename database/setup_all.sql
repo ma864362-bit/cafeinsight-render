@@ -1,6 +1,6 @@
 -- Cafe Insight 전체 데이터베이스 준비 SQL
 -- 새 DB 또는 기존 DB에서 한 번 실행할 수 있습니다.
--- 실제 로그인 인증은 아직 연결되어 있지 않아 아래 관리자 비밀번호 문구는 인증에 사용되지 않습니다.
+-- 로그인 계정은 APP_ACCOUNTS에 해시로 저장합니다. USERS의 기존 관리자 행은 매장 소유 관계용입니다.
 
 CREATE DATABASE IF NOT EXISTS cafe_admin_db
     DEFAULT CHARACTER SET utf8mb4
@@ -363,8 +363,8 @@ CALL cafe_ensure_audit_columns('AI_ANALYSES');
 CALL cafe_ensure_audit_columns('AI_CHAT_HISTORY');
 DROP PROCEDURE cafe_ensure_audit_columns;
 
--- 8. 시연용 관리자 계정이 없으면 하나 추가합니다.
--- 현재 화면의 로그인은 시연용이므로 password_hash 문구를 인증 비밀번호로 사용하지 않습니다.
+-- 8. 기존 매장 소유 관계에 필요한 USERS 행이 없으면 추가합니다.
+-- 이 행의 password_hash 문구는 로그인 인증에 사용하지 않습니다.
 INSERT INTO USERS (email, password_hash, user_name)
 VALUES ('manager@cafeinsight.kr', 'DEMO_LOGIN_NOT_CONNECTED', '매장 관리자')
 ON DUPLICATE KEY UPDATE user_name = '매장 관리자';
@@ -440,3 +440,60 @@ ORDER BY store_id;
 SELECT menu_id, menu_code, menu_name, category_code, price, is_active
 FROM CAFE_MENUS
 ORDER BY display_order;
+
+-- 관리자·매장 직원 로그인 및 대화. 기존 매장과 매출 데이터는 유지합니다.
+-- 백엔드가 첫 로그인/메시지 요청 때 같은 표와 계정을 자동 준비하므로 별도 실행은 선택입니다.
+
+CREATE TABLE IF NOT EXISTS APP_ACCOUNTS (
+    email VARCHAR(255) PRIMARY KEY,
+    password_hash VARCHAR(255) NOT NULL,
+    account_role VARCHAR(20) NOT NULL,
+    store_id BIGINT NULL,
+    display_name VARCHAR(100) NOT NULL,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (store_id) REFERENCES STORES(store_id)
+);
+
+CREATE TABLE IF NOT EXISTS APP_SESSIONS (
+    token_hash CHAR(64) PRIMARY KEY,
+    email VARCHAR(255) NOT NULL,
+    expires_at DATETIME NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_app_sessions_expiry (expires_at),
+    FOREIGN KEY (email) REFERENCES APP_ACCOUNTS(email) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS STORE_MESSAGES (
+    message_id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    store_id BIGINT NOT NULL,
+    sender_email VARCHAR(255) NOT NULL,
+    sender_role VARCHAR(20) NOT NULL,
+    message_kind VARCHAR(20) NOT NULL DEFAULT 'CHAT',
+    body TEXT NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    read_at DATETIME NULL,
+    INDEX idx_store_messages_recent (store_id, message_id),
+    FOREIGN KEY (store_id) REFERENCES STORES(store_id)
+);
+
+INSERT IGNORE INTO APP_ACCOUNTS (email, password_hash, account_role, store_id, display_name)
+VALUES ('admin@cafeinsight.kr', 'pbkdf2$120000$7f3151cf9fea8dec9f0d34784aed5816$ddbc93018cf08063d592379e3a8324be24b89749886fd0988abbec84921734e0', 'ADMIN', NULL, '매장 관리자');
+
+INSERT IGNORE INTO APP_ACCOUNTS (email, password_hash, account_role, store_id, display_name)
+SELECT 'test1@cafeinsight.kr', 'pbkdf2$120000$4890fba5cf1604fd2fe8109487a21eb3$242a09a3969ff3aa6997a49a6721f15203276df10869e2046af69f0d37c03fbf', 'STAFF', s.store_id, '독립문역 1호점 직원'
+FROM STORES s JOIN COMMERCIAL_AREAS a ON a.area_id = s.area_id
+WHERE a.area_code = 'SEOUL-ALLEY-INDEPENDENCE-01' AND s.status <> 'DELETED'
+ORDER BY s.store_id LIMIT 1;
+
+INSERT IGNORE INTO APP_ACCOUNTS (email, password_hash, account_role, store_id, display_name)
+SELECT 'test2@cafeinsight.kr', 'pbkdf2$120000$9c9e5487d38d1806cfbc41b06a7d2ec1$6ca2adbce8f6e7a4ba0389aba4bbeac5bcc5e74b55b38b6a3abb74fafcfedd47', 'STAFF', s.store_id, '망원시장점 직원'
+FROM STORES s JOIN COMMERCIAL_AREAS a ON a.area_id = s.area_id
+WHERE a.area_code = 'SEOUL-TRADITIONAL-MANGWON' AND s.status <> 'DELETED'
+ORDER BY s.store_id LIMIT 1;
+
+INSERT IGNORE INTO APP_ACCOUNTS (email, password_hash, account_role, store_id, display_name)
+SELECT 'test3@cafeinsight.kr', 'pbkdf2$120000$cef811f6b62971ad4b25ef8961f0f1a6$bd5ec56e89aaf4c9840b19df894fce3e5c50d18cb7551fd16d33dd9f5321a115', 'STAFF', s.store_id, '강남역점 직원'
+FROM STORES s JOIN COMMERCIAL_AREAS a ON a.area_id = s.area_id
+WHERE a.area_code = 'SEOUL-DEVELOPED-GANGNAM' AND s.status <> 'DELETED'
+ORDER BY s.store_id LIMIT 1;
