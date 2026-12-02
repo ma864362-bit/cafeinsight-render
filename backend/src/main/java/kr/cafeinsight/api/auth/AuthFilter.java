@@ -21,7 +21,8 @@ public class AuthFilter extends OncePerRequestFilter {
                                     FilterChain chain) throws ServletException, IOException {
         String path = request.getRequestURI();
         if (!path.startsWith("/api/") || "OPTIONS".equals(request.getMethod())
-                || "/api/health".equals(path) || "/api/auth/login".equals(path)) {
+                || "/api/health".equals(path) || "/api/auth/login".equals(path)
+                || "/api/auth/logout".equals(path)) {
             chain.doFilter(request, response);
             return;
         }

@@ -5,7 +5,7 @@ import { cafeInsightApi } from "./models/cafeInsightApi";
 import { ensureDemoVisitDate, useSalesController } from "./controllers/useSalesController";
 import { useNotificationController } from "./controllers/useNotificationController";
 import { useAiSalesController } from "./controllers/useAiSalesController";
-import { useAuthController } from "./controllers/useAuthController";
+import { isReloadNavigation, useAuthController } from "./controllers/useAuthController";
 import { useMessageUnreadController } from "./controllers/useMessageUnreadController";
 import MessagesPage from "./views/MessagesPage";
 import { useStaffOverviewController } from "./controllers/useStaffOverviewController";
@@ -38,7 +38,7 @@ const DEMO_PAGE_KEY = "cafe-insight-demo-page";
 const STAFF_PAGE_KEY = "cafe-insight-staff-page";
 
 function readDemoStorage(key) {
-  try { return window.sessionStorage.getItem(key); }
+  try { return isReloadNavigation() ? window.sessionStorage.getItem(key) : null; }
   catch { return null; }
 }
 

@@ -24,7 +24,7 @@ public class AuthController {
     @PostMapping("/login")
     public ResponseEntity<Map<String, Object>> login(@RequestBody LoginRequest request, HttpServletRequest servletRequest) {
         AuthService.Login loggedIn = auth.login(request.email(), request.password());
-        return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, cookie(loggedIn.token(), servletRequest, Duration.ofDays(7)))
+        return ResponseEntity.ok().header(HttpHeaders.SET_COOKIE, cookie(loggedIn.token(), servletRequest, null))
                 .body(auth.publicAccount(loggedIn.account()));
     }
 
@@ -48,8 +48,10 @@ public class AuthController {
 
     private static String cookie(String token, HttpServletRequest request, Duration age) {
         boolean secure = request.isSecure() || "https".equalsIgnoreCase(request.getHeader("X-Forwarded-Proto"));
-        return ResponseCookie.from(AuthService.COOKIE, token).httpOnly(true).secure(secure)
-                .sameSite("Lax").path("/").maxAge(age).build().toString();
+        var builder = ResponseCookie.from(AuthService.COOKIE, token).httpOnly(true).secure(secure)
+                .sameSite("Lax").path("/");
+        if (age != null) builder.maxAge(age);
+        return builder.build().toString();
     }
 
     public record LoginRequest(String email, String password) {}
