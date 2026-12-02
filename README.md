@@ -2,6 +2,12 @@
 
 React 화면과 Spring Boot API를 한 Render 주소에서 제공하는 배포본입니다. 비밀번호, 카카오 키, 기상청 키는 포함하지 않았습니다.
 
+## 자동 검사와 배포
+
+- GitHub에 코드를 올리면 `.github/workflows/ci.yml`이 React 빌드와 Spring Boot 패키징을 검사합니다. 현재 백엔드 테스트 파일은 없어 컴파일과 패키징을 확인합니다.
+- `render.yaml`의 `autoDeployTrigger: checksPass`는 검사에 통과한 커밋만 배포하도록 설정합니다. Render에서 기존 Blueprint를 사용 중이라면 변경된 Blueprint를 동기화하세요. 일반 웹 서비스로 만든 경우에는 Render 서비스의 **Settings → Auto-Deploy → After CI Checks Pass**를 선택하세요.
+- GitHub 저장소에는 이 폴더의 내용을 저장소 최상위에 넣어야 합니다. `.github`는 숨김 폴더이므로 ZIP에서 파일을 옮길 때 함께 포함됐는지 확인하세요.
+
 ## TiDB Starter를 처음 준비할 때
 
 TiDB Starter는 MySQL과 호환되지만 저장 프로시저를 지원하지 않습니다. 일반 `database/setup_all.sql`은 저장 프로시저를 사용하므로, TiDB에서는 이 파일 대신 `database/repair_tidb_setup.sql`을 실행하세요.
